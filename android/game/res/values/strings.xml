@@ -124,7 +124,7 @@
     <string name="settings_preset_hint">Low, Medium and High are starting points chosen for this device; Auto follows the device; Custom keeps your own settings. Changing any option below switches the preset to Custom.</string>
     <string name="settings_display">Display</string>
     <string name="settings_resolution">Render resolution</string>
-    <string name="settings_resolution_hint">Native panel renders at the screen\'s own height. A lower height costs less GPU time and heat.</string>
+    <string name="settings_resolution_hint">Sets the requested render height. The default is capped at 1080 lines and keeps the screen\'s aspect ratio; 1220p and 1440p may go higher, within the pixel and size safety limits.</string>
     <string name="settings_scale">Resolution scale</string>
     <string name="settings_scale_hint">Renders at a percentage of the chosen height and scales up. Lower is cooler and faster.</string>
     <string name="settings_aniso">Anisotropic filtering</string>

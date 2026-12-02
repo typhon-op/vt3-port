@@ -119,7 +119,7 @@
     <string name="settings_preset_hint">Niedrig, Mittel und Hoch sind für dieses Gerät gewählte Ausgangspunkte; Auto folgt dem Gerät; Eigene behält deine eigenen Einstellungen. Jede Änderung unten schaltet das Profil auf Eigene.</string>
     <string name="settings_display">Anzeige</string>
     <string name="settings_resolution">Renderauflösung</string>
-    <string name="settings_resolution_hint">Native rendert mit der eigenen Höhe des Bildschirms. Eine geringere Höhe kostet weniger GPU-Zeit und Wärme.</string>
+    <string name="settings_resolution_hint">Legt die angeforderte Renderhöhe fest. Standardmäßig gilt ein Limit von 1080 Zeilen, wobei das Seitenverhältnis des Bildschirms erhalten bleibt; 1220p und 1440p dürfen darüber liegen, im Rahmen der Pixel- und Größenlimits.</string>
     <string name="settings_scale">Auflösungsskalierung</string>
     <string name="settings_scale_hint">Rendert mit einem Prozentsatz der gewählten Höhe und skaliert hoch. Niedriger ist kühler und schneller.</string>
     <string name="settings_aniso">Anisotrope Filterung</string>

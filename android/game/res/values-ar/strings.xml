@@ -123,7 +123,7 @@
     <string name="settings_preset_hint">منخفض ومتوسط وعالٍ نقاط بداية مختارة لهذا الجهاز؛ تلقائي يتبع الجهاز؛ مخصص يحفظ إعداداتك. تغيير أي خيار أدناه يحوّل الإعداد إلى مخصص.</string>
     <string name="settings_display">العرض</string>
     <string name="settings_resolution">دقة العرض</string>
-    <string name="settings_resolution_hint">الأصلي يعرض بارتفاع الشاشة نفسه. الارتفاع الأقل يعني وقت معالجة وحرارة أقل.</string>
+    <string name="settings_resolution_hint">يحدّد ارتفاع العرض المطلوب. افتراضيًا يُحدّ عند 1080 سطرًا مع الحفاظ على نسبة أبعاد الشاشة؛ ويمكن لـ 1220p و1440p تجاوز ذلك ضمن حدود البكسل والحجم.</string>
     <string name="settings_scale">مقياس الدقة</string>
     <string name="settings_scale_hint">يعرض بنسبة من الارتفاع المختار ثم يكبّر. الأقل أبرد وأسرع.</string>
     <string name="settings_aniso">الترشيح متغاير الزوايا</string>

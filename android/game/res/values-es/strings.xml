@@ -119,7 +119,7 @@
     <string name="settings_preset_hint">Bajo, Medio y Alto son puntos de partida elegidos para este dispositivo; Auto sigue al dispositivo; Personalizado conserva tus propios ajustes. Cambiar cualquier opción de abajo pasa el perfil a Personalizado.</string>
     <string name="settings_display">Pantalla</string>
     <string name="settings_resolution">Resolución de renderizado</string>
-    <string name="settings_resolution_hint">Native renderiza a la altura propia de la pantalla. Una altura menor cuesta menos tiempo de GPU y calor.</string>
+    <string name="settings_resolution_hint">Fija la altura de render solicitada. Por defecto se limita a 1080 líneas y mantiene la relación de aspecto de la pantalla; 1220p y 1440p pueden superarla, dentro de los límites de píxeles y tamaño.</string>
     <string name="settings_scale">Escala de resolución</string>
     <string name="settings_scale_hint">Renderiza a un porcentaje de la altura elegida y luego amplía. Más bajo es más fresco y rápido.</string>
     <string name="settings_aniso">Filtrado anisotrópico</string>

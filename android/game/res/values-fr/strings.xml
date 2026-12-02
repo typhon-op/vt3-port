@@ -119,7 +119,7 @@
     <string name="settings_preset_hint">Bas, Moyen et Élevé sont des points de départ choisis pour cet appareil ; Auto suit l\'appareil ; Personnalisé conserve vos propres réglages. Modifier une option ci-dessous passe le profil sur Personnalisé.</string>
     <string name="settings_display">Affichage</string>
     <string name="settings_resolution">Résolution de rendu</string>
-    <string name="settings_resolution_hint">Native rend à la hauteur propre à l\'écran. Une hauteur plus faible coûte moins de temps GPU et de chaleur.</string>
+    <string name="settings_resolution_hint">Fixe la hauteur de rendu demandée. Par défaut, elle est plafonnée à 1080 lignes tout en conservant le rapport d\'aspect de l\'écran ; 1220p et 1440p peuvent la dépasser, dans les limites de pixels et de taille.</string>
     <string name="settings_scale">Échelle de résolution</string>
     <string name="settings_scale_hint">Rend à un pourcentage de la hauteur choisie, puis agrandit. Plus bas est plus frais et plus rapide.</string>
     <string name="settings_aniso">Filtrage anisotrope</string>

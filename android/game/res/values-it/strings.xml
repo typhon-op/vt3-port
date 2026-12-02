@@ -119,7 +119,7 @@
     <string name="settings_preset_hint">Basso, Medio e Alto sono punti di partenza scelti per questo dispositivo; Auto segue il dispositivo; Personalizzato mantiene le tue impostazioni. Cambiare un\'opzione qui sotto porta il profilo su Personalizzato.</string>
     <string name="settings_display">Schermo</string>
     <string name="settings_resolution">Risoluzione di rendering</string>
-    <string name="settings_resolution_hint">Native esegue il rendering all\'altezza propria dello schermo. Un\'altezza minore costa meno tempo GPU e calore.</string>
+    <string name="settings_resolution_hint">Imposta l\'altezza di rendering richiesta. Per impostazione predefinita è limitata a 1080 righe mantenendo le proporzioni dello schermo; 1220p e 1440p possono superarla, entro i limiti di pixel e dimensioni.</string>
     <string name="settings_scale">Scala di risoluzione</string>
     <string name="settings_scale_hint">Esegue il rendering a una percentuale dell\'altezza scelta e poi ingrandisce. Più bassa è più fresca e veloce.</string>
     <string name="settings_aniso">Filtro anisotropico</string>
