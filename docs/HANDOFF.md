@@ -862,3 +862,93 @@ the Vulkan 1.0 request against a real Mali driver, the AAudio pause/reopen path,
 and the touch/localization edits are compiled in, string-verified and unproven at runtime. The log lines
 that settle each one on hardware are listed in `docs/TOUCH_CONTROLS.md` and in the diagnostics section
 above.
+
+### Device test plan: the four checkpoints, as logcat lines
+
+None of this has run. These are the lines that settle each owed item on hardware, so the next session
+with a device starts from a checklist instead of a hunch. Every line comes from logcat tag `vt3`
+(`adb logcat -s vt3`), which is also the tag the Java `DiagLog` uses, so the app's own messages and the
+engine's arrive together:
+
+```sh
+adb logcat -c && adb logcat -s vt3 > capture.log
+```
+
+Sample values (`1080x1920`, `Mali-G76`, attempt counts) are examples; the message text is verbatim from
+`runtime/src/`.
+
+**1. Launch, and Vulkan 1.0 on the real driver**
+
+```
+I/vt3: vulkan: loader API 1.1.0; requesting Vulkan 1.0
+I/vt3: Mali-G76, API 1.0.0
+I/vt3: vulkan: API loader 1.1.0, driver 1.0.0, requested 1.0
+I/vt3: vulkan: driver features: ...
+I/vt3: vulkan: BC formats: ...
+I/vt3: vulkan: texture path: cpu-decode (...)
+I/vt3: vulkan: swapchain 1080x1920, format 37, 3 images, present mode 1
+```
+
+Reads as: `requesting 1.0` followed by a device line whose API is 1.0.x, then a non-empty `texture
+path:` and a `swapchain` line. `cpu-decode` is the correct outcome on a Mali part without BC formats,
+not a failure; what would be a failure is the process dying before `texture path:`, or the instance
+being refused on a 1.0 driver.
+
+**2. AAudio across pause, and a genuinely lost output**
+
+```
+I/vt3: audio: 48000 Hz, 2 ch, S16 (AAudio), ring 48960 bytes (255 ms), burst 240 frames, ...
+I/vt3: audio: output paused
+...
+I/vt3: audio: output resumed
+```
+
+and when the stream is lost rather than paused:
+
+```
+W/vt3: audio: resuming a lost output; the watchdog will reopen it
+W/vt3: audio: reopening the output (attempt 1)
+W/vt3: audio: reopen failed (1 so far); retrying in <n> ms
+I/vt3: audio: output reopened after 1 failed attempt(s); 0 stale bytes dropped
+```
+
+Test: home button or screen lock for 30 s, return, ten times over. Pass is audio back after every cycle,
+`reopened` after `reopening`, no permanently paused output, and no crash from a callback racing the
+close. A repeat right after reopening is the callback bug this fix was for.
+
+**3. The resolution picker**
+
+The picker stores `override_res` and the settings row says *next match*, so this takes two launches.
+First launch after choosing sets the markers and the profile reports what it resolved to:
+
+```
+I/vt3: VT3Profile: tier <name> preset <n> thermal <n> guard <n> -> fps 60 height 720 aniso 16 scale 100% shadows true wide true
+I/vt3: settings: VT3_RENDER_HEIGHT=720
+```
+
+The window and swapchain stay panel-sized by design; the chosen height is the render target, so it
+shows up as `render_w`/`render_h` in the metrics and as *Render resolution* in the report:
+
+```
+I/vt3: vulkan: swapchain 1080x1920, format 37, 3 images, present mode 1
+```
+
+The check that matters is persistence: relaunch a third time without touching the picker and the same
+height must come back (a legacy `override_res` of 0 was migrated to 1080 so the frame is kept).
+
+**4. Touch controls and the localized editor**
+
+```
+I/vt3: touch: no touch.cfg at <data root>/touch.cfg; using the shipped layout
+I/vt3: touch: loaded <data root>/touch.cfg (layout 0, profile 0, unlocked)
+I/vt3: touch: guest looks like a match (128 draws, 3 rally frames)
+I/vt3: menu: on-screen controls on
+I/vt3: touch: reloaded: on, layout 0, profile 0
+```
+
+`guest looks like a match` is what proves the menu/match detection drives the controls rather than
+hiding them; a `menu` line while a match is on screen is the bug to chase, and `menu button pressed`
+followed by `opening the touchscreen controls` is the round trip through the editor. The localization
+half of this checkpoint is not a log line: open the editor in each shipped locale and confirm every
+label comes from resources — no English leaking into a translated screen, no raw `%s`/`%1$s`
+placeholder, and the layout and profile names still matching their ids.
