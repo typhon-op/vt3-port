@@ -41,8 +41,7 @@ public final class GraphicsProfile {
     /* The height the runtime renders at unless a height is pinned: the 1080-line ceiling in
      * runtime/include/vt3/vt3_frame.h (VT3_FRAME_MAX_H). The top tiers reach it by writing this
      * height rather than by leaving the marker unset, so the settings screen, the diagnostics
-     * report and the log name the frame the GPU actually fills. A render height of 0 keeps its own
-     * meaning: the player's "Native panel" pick, which the runtime resolves to the same default.
+     * report and the log name the frame the GPU actually fills.
      * Keep this equal to VT3_FRAME_MAX_H; there is no build step that can check the pair. */
     public static final int DEFAULT_H = 1080;
 
@@ -57,8 +56,9 @@ public final class GraphicsProfile {
     /* The frame limits the runtime is tested with. 0 means uncapped (the panel's own rate). */
     public static final int[] FPS = { -1, 30, 35, 40, 45, 50, 55, 60, 0 };
 
-    /* Render heights. 0 is the panel's own resolution, which is what the top tiers use. */
-    public static final int[] RES = { -1, 0, 1440, 1220, 1080, 900, 720, 540 };
+    /* Render heights. -1 follows the preset: the top tiers already sit at DEFAULT_H, so there is no
+     * separate "native panel" entry that would reach the same frame. */
+    public static final int[] RES = { -1, 1440, 1220, 1080, 900, 720, 540 };
 
     public static final int[] ANISO = { -1, 1, 2, 4, 8, 16 };
 
@@ -94,7 +94,6 @@ public final class GraphicsProfile {
 
     static int resLabelId(int height) {
         switch (height) {
-            case 0: return R.string.res_native;
             case 1440: return R.string.res_1440p;
             case 1220: return R.string.res_1220p;
             case 1080: return R.string.res_1080p;
@@ -303,6 +302,14 @@ public final class GraphicsProfile {
         int hi = Math.min(TIER_NAME.length - 1, tier + rung);
 
         Integer ofps = Markers.readInt(root, "override_fps", null);
+        /* The resolution picker used to offer a "Native panel" entry, stored as a 0 height that
+         * resolved to this same 1080-line default. The entry is gone, so rewrite the legacy value to
+         * the height it actually rendered at: the next launch then keeps its frame instead of
+         * falling to the device tier's own default. */
+        if (Markers.intOr(root, "override_res", -1) == 0) {
+            Markers.write(root, "override_res", Integer.toString(DEFAULT_H));
+            DiagLog.i(TAG, "migrated legacy override_res 0 (native panel) to " + DEFAULT_H);
+        }
         Integer ores = Markers.readInt(root, "override_res", null);
         Integer oaniso = Markers.readInt(root, "override_aniso", null);
         Integer oscale = Markers.readInt(root, "override_scale", null);

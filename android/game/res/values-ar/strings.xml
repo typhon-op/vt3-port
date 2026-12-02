@@ -150,7 +150,6 @@
     <string name="settings_device_hint">من خدمة الحرارة في أندرويد وفئة هذا الجهاز.</string>
     <string name="settings_unknown">غير متاح</string>
     <string name="settings_effective">الفعلي الآن: %1$s إطار/ث، الارتفاع %2$s، الترشيح %3$s، المقياس %4$s%%</string>
-    <string name="settings_native">أصلي</string>
     <string name="settings_restart">تطبيق وبدء اللعبة</string>
     <string name="settings_note">تُقرأ إعدادات الرسوميات عند بدء العارض، لذا هذا يشغّل اللعبة بها. كل إعداد محفوظ بالفعل؛ الرجوع يخرج دون بدء.</string>
     <string name="settings_diagnostics">التشخيص</string>
@@ -289,7 +288,6 @@
     <string name="fps_60">60 إطاراً/ث</string>
     <string name="fps_uncapped">بلا حد</string>
     <string name="res_auto">تلقائي</string>
-    <string name="res_native">شاشة الجهاز</string>
     <string name="res_1440p">1440p</string>
     <string name="res_1220p">1220p</string>
     <string name="res_1080p">1080p</string>

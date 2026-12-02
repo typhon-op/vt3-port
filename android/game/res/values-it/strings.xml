@@ -146,7 +146,6 @@
     <string name="settings_device_hint">Dal servizio termico di Android e dal livello proprio di questo dispositivo.</string>
     <string name="settings_unknown">Non disponibile</string>
     <string name="settings_effective">In vigore ora: %1$s fps, altezza %2$s, anisotropia %3$s, scala %4$s%%</string>
-    <string name="settings_native">nativa</string>
     <string name="settings_restart">Applica e avvia il gioco</string>
     <string name="settings_note">Le impostazioni grafiche vengono lette all\'avvio del renderer, quindi questo pulsante lancia il gioco con esse. Tutto è già salvato; Indietro esce senza avviare.</string>
     <string name="settings_diagnostics">Diagnostica</string>
@@ -283,7 +282,6 @@
     <string name="fps_60">60 fps</string>
     <string name="fps_uncapped">Senza limite</string>
     <string name="res_auto">Auto</string>
-    <string name="res_native">Pannello nativo</string>
     <string name="res_1440p">1440p</string>
     <string name="res_1220p">1220p</string>
     <string name="res_1080p">1080p</string>

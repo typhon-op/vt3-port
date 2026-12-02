@@ -194,10 +194,11 @@ final class DiagInfo {
             String v = GraphicsProfile.read(root, k[0], null);
             if (v != null) {
                 if (sb.length() > 0) sb.append(", ");
-                /* A 0 resolution is the "Native panel" pick, which the runtime resolves to its own
-                 * 1080-line default: report what that is instead of a bare 0. */
+                /* A stored 0 is the removed "Native panel" pick from an older build, which the
+                 * runtime resolved to its own 1080-line default: report that height, not a bare 0,
+                 * for a report written before the marker was migrated. */
                 if ("override_res".equals(k[0]) && "0".equals(v))
-                    v = "native panel (runtime default " + GraphicsProfile.DEFAULT_H + ")";
+                    v = "legacy native panel (runtime default " + GraphicsProfile.DEFAULT_H + ")";
                 sb.append(k[1]).append('=').append(v);
             }
         }

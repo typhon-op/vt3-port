@@ -151,7 +151,6 @@
     <string name="settings_device_hint">From Android\'s thermal service and this device\'s own tier.</string>
     <string name="settings_unknown">Unavailable</string>
     <string name="settings_effective">Effective now: %1$s fps, height %2$s, anisotropy %3$s, scale %4$s%%</string>
-    <string name="settings_native">native</string>
     <string name="settings_restart">Apply and start the game</string>
     <string name="settings_note">Graphics settings are read when the renderer starts, so this launches the game with them. Every setting is already saved; Back leaves without starting.</string>
     <string name="settings_diagnostics">Diagnostics</string>
@@ -305,7 +304,6 @@
     <string name="fps_60">60 fps</string>
     <string name="fps_uncapped">Uncapped</string>
     <string name="res_auto">Auto</string>
-    <string name="res_native">Native panel</string>
     <string name="res_1440p">1440p</string>
     <string name="res_1220p">1220p</string>
     <string name="res_1080p">1080p</string>
