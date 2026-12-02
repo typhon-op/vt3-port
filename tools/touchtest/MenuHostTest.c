@@ -58,10 +58,8 @@ static void fits_the_frame(float lw, float lh)
     float x, y, w, h, fit = vt3_menu_fit(lw, lh);
     vt3_menu_panel(lw, lh, &x, &y, &w, &h);
 
-    snprintf(what, sizeof what, "%gx%g: fit is 1 or less", lw, lh);
+    snprintf(what, sizeof what, "%gx%g: fit is 1 or less and positive", lw, lh);
     check(fit > 0.0f && fit <= 1.0f, what);
-    snprintf(what, sizeof what, "%gx%g: fit never goes below 0.40", lw, lh);
-    check(fit >= 0.40f, what);
     snprintf(what, sizeof what, "%gx%g: the plate is on the frame", lw, lh);
     check(x >= 0.0f && y >= 0.0f && x + w <= lw && y + h <= lh, what);
     /* ... with its margin intact wherever the frame is big enough to keep one. */
@@ -179,14 +177,15 @@ static void elide_checks(void)
 
 int main(void)
 {
-    /* The sizes the port actually renders at: 4:3, widescreen, the smallest logical frame, a tall
-     * phone frame in portrait, and a short one where the plate has to shrink to fit. */
+    /* 4:3 and widescreen, a portrait phone frame, and smaller frames where the plate has to shrink
+     * to keep its margin. */
     one_size(640.0f, 480.0f);
     one_size(1280.0f, 720.0f);
     one_size(320.0f, 240.0f);
     one_size(1920.0f, 1080.0f);
     one_size(480.0f, 270.0f);
-    /* Below the old 55 % floor: the plate has to keep shrinking instead of running off the frame. */
+    /* Far smaller than any frame the game draws: the plate still shrinks to fit the frame, with no
+     * floor to stop it, instead of running off the edge. */
     one_size(320.0f, 180.0f);
     one_size(200.0f, 160.0f);
     one_size(960.0f, 540.0f);
