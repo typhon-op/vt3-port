@@ -737,3 +737,128 @@ that a 2 MB rotation happens at the configured rate, that the metrics file is cu
 runs, and that none of it disturbs audio or frame pacing. The report's sections are only as good as
 the data the device gives them, and a section that reads `unavailable` before the renderer has ever
 run is expected, not a bug.
+
+## Canonical native engine build and the shipped APK (2026-12-02)
+
+This is the first session that ran the published `vt3android` link line with the real translated game:
+a single-`vt3.c` `-O2` build through `build.py`, packaged by `build_apk.py`, from commit `f7950f5`
+(`Translate the touch editor and complete its pending localizations.`), on top of the Vulkan 1.0,
+AAudio lifecycle, resolution and touch/localization commits.
+
+### Inputs it was built from
+
+| Input | Size | SHA-256 |
+| --- | --- | --- |
+| English v1.0.1 `VT3.exe` (unprotected) | 5,538,816 | `4bfcecc4abf16c505b18a5da958dc489ff4f906b221fef78aeb839f65918d69e` |
+| `build/game/image.bin` (translated; the hash `build.py` enforces) | 8,400,896 | `52be3cda5edb9aa536394fed656e22270d688d74e86db8602fd39a7512fc80bf` |
+| `build/shaders.pack` (569 shaders) | 5,217,428 | `cabcc90894906978dff7a79f75acac7d81ad0ec33b6cf7db71bd75aadfd593a6` |
+| `build/game/vt3.c` (2,346,568 lines, 16,078 translated functions) | 103,471,334 | not recorded; regenerate from the exe |
+
+`image.bin` hashed to the pinned `52be3cda…`, so `build.py` accepted the executable, and the shader
+pack it produced is byte-identical to the one inside the reference APK (the 2026-11-28
+`VT3-Android-0.3.0-debug-langids.apk`, `0b28a43f…`, whose engine is `030f1bf4…`).
+
+### Exact commands
+
+```sh
+pip install pefile capstone                        # recomp.py and the shader scan only
+python build.py inputs --exe VT3.exe                # -> build/game/{vt3.c,image.bin} + build/shaders.pack
+python build.py android --game build/game --shaders build/shaders.pack
+```
+
+The second command is the whole engine build: `build.py` checks every tool first, configures CMake with
+the NDK toolchain (`runtime/`, `-DANDROID_PLATFORM=android-29 -DANDROID_ABI=arm64-v8a`), compiles the
+runtime and all 27 shim TUs plus the single translated `vt3.c` at `-O2 -g0`, links `libvt3android.so`,
+strips it with `llvm-strip`, then runs `build_apk.py` (aapt2, javac, d8, the unshield installer library,
+`zipalign -p 4`, `apksigner`). Reusing `build/game` and `build/shaders.pack` skips the translation, so no
+copy of `VT3.exe` is needed to rebuild the engine or the APK from preserved inputs.
+
+### Artifacts
+
+| Artifact | Size | SHA-256 |
+| --- | --- | --- |
+| `build/android/libvt3android.so` | 14,835,600 | `dd95e31f6a1217604514219178b47596ba928567389c62608fc70b2c3e7bb12d` |
+| `build/android/VT3-Android.apk` | 8,547,713 | `3001ea21685d814171633a955da91ed56ea60a23783926ab917bbe3ee20e0eb1` |
+
+Library BuildID `94cefbcf73cf5023029931059cf2976bb24fd131`, 928 dynamic symbols, `.text` 13,061,208 bytes.
+The APK is `net.vt3port.game` versionCode 3 / versionName 0.3.0, `arm64-v8a`, and its
+`lib/arm64-v8a/libvt3android.so` is byte-identical to the library above (`cmp`), not to the reference
+engine and not to the ThinLTO build.
+
+### Toolchain pins (Linux x86-64, no root: everything user-space)
+
+- NDK **30.0.16248370** (clang 21.0.0, `aarch64-linux-android29` sysroot), via `ANDROID_NDK_HOME`
+- Android SDK: `cmdline-tools` 12.0 (build 11076708), `platform-tools` 37.0.3, `platforms;android-35`,
+  `build-tools;36.1.0`, via `ANDROID_HOME`
+- CMake **4.5.1** and Ninja **1.13.2** (pip wheels, `~/.local/bin`)
+- Temurin JDK **21.0.13.1+2** (`JAVA_HOME`); `build_apk.py` runs `javac --release 11`
+- `glslangValidator` **16.7.0** (Khronos release zip, `linux-x86_64`) for the SPIR-V pack
+- Python **3.12.3**, `pefile` 2024.8.26, `capstone` 5.0.7
+- host `cc` = gcc 13.3.0, used by the shader-pack helper tools and `tools/hosttests.sh`
+
+### Memory: 5.5 GB for the one translation unit
+
+The single `vt3.c` TU peaks at **5,484 MB RSS** in cc1, which is the 5.7 GB `runtime/CMakeLists.txt`
+notes. A 4 GB sandbox cannot compile it at any optimisation level: `-O2` died at 3,007 MB, `-O1` at
+2,793 MB, `-O1 -inline-threshold=0` at 2,561 MB and **`-O0` at 2,630 MB**, i.e. the front end exhausts
+the cap before the optimiser runs. Build it on a machine with **8 GB or more**; the sandbox has no swap
+and no way to add one without root.
+
+### ThinLTO on a split TU: measured, and not shipped
+
+The 4 GB detour partitioned `vt3.c` into 12 TUs (same prologue, same 16,078 prototypes, same function
+bodies) and built them twice. Both link and both are equivalent C, and neither is the engine the project
+builds:
+
+| Build | Size | SHA-256 | dynsym | `.text` | `bl` |
+| --- | --- | --- | --- | --- | --- |
+| reference APK's engine (2026-11-28) | 14,828,432 | `030f1bf4…2c051c` | 923 | 13,056,384 | 34,675 |
+| 12 TUs, `-O2`, no LTO | 14,454,352 | `86da5d47…ea63c8` | 921 | 12,639,352 | 13,120 |
+| 12 TUs, bitcode + ThinLTO | 15,468,344 | `7245f3c3…c9cc7b3` | 921 | 13,667,248 | 21,145 |
+| **canonical, one TU, `-O2`** | **14,835,600** | **`dd95e31f…7bb12d`** | 928 | 13,061,208 | 34,706 |
+
+The canonical build lands **4,824 bytes of `.text`** and 31 instructions from the reference, and that gap
+is the current commits' delta on an identical translation. That is why it is the one to ship.
+
+ThinLTO is not a substitute: the split TUs were compiled to bitcode (`-O2 -g0 -fvisibility=hidden
+-flto=thin`) and linked with `ld.lld … -plugin-opt=thinlto`, but lld runs the backends at
+`-plugin-opt=O3` (it inherits `CMAKE_BUILD_TYPE=Release`), so it inlines far past `clang -O2`: +606 KB of
+`.text` and call instructions cut from 34,706 to 21,145. Of the 3,875 translated functions called from a
+different partition, 2,938 keep no `bl` to them in the ThinLTO library (they still exist only because
+`vt3_fn_tab` pins an address for every function). The no-LTO split is the opposite failure: smaller and
+slower, having lost exactly the cross-unit inlining it was split away from. Both split builds also needed
+`-fvisibility=hidden` to keep the translated functions internal the way the generator's `static`
+prototypes do; without it the export table grows from ~920 to 17,000 symbols.
+
+### Verification actually run
+
+- `zipalign -c -p 4` passes; `apksigner verify --print-certs` accepts the APK (`CN=vt3 port`).
+- The library extracted from the finished APK is byte-identical to `build/android/libvt3android.so` and
+  differs from both the reference engine and the ThinLTO build.
+- `assets/shaders.pack` inside the APK is byte-identical to the reference APK's.
+- `aapt2 dump badging`: `net.vt3port.game`, versionCode 3, `arm64-v8a`; ELF64 AArch64 library with
+  `ANativeActivity_onCreate` and `JNI_OnLoad` exported.
+- All eight CI-checked dex classes (`DiagCore`, `DiagLog`, `DiagReport`, `DiagInfo`, `DiagCrashHandler`,
+  `DiagFileProvider`, `Diagnostics`, `Vt3App`) plus `VT3_Diagnostic_Report.txt` are in `classes.dex`.
+- `tools/hosttests.sh`: **10/10 pass** (touch 121, touch-menu 860, quick-menu 233, thermal 16, frame 84,
+  vkcaps 36, lifecycle 8, audio 84, streamaudio 37, streamsim 14). `tools/diagtest/DiagHostTest.java`:
+  31 checks pass. Native `runtime/tests/diag_log_test.c` under gcc: passes.
+- The change-bearing strings are in the shipped library: `requesting Vulkan 1.0`, `texture path:`,
+  `native-bc`, `reopened after %u failed attempt`, `resuming a lost output`.
+- `vt3selftest_android` compiles and links (not run: arm64 only, no device).
+
+### Signing caveat for this APK
+
+It is signed with a key **generated in that workspace** — certificate SHA-256
+`9F6B09AD657D7178C981A01D527BE18B1C3960340A0CF50A03AC825E28F79807` (`CN=vt3 port`) — not the preserved
+`6150E1F4…` identity, so it cannot install over a copy signed with the old key
+(`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Restore `debug.keystore` from its private store before building
+an APK meant to update an installed one, and do not delete `build/android/debug.keystore`.
+
+### Not verified, and it matters
+
+Nothing ran the game: no device, no emulator, and the arm64 self-test cannot execute on x86-64. Launch,
+the Vulkan 1.0 request against a real Mali driver, the AAudio pause/reopen path, the resolution picker
+and the touch/localization edits are compiled in, string-verified and unproven at runtime. The log lines
+that settle each one on hardware are listed in `docs/TOUCH_CONTROLS.md` and in the diagnostics section
+above.

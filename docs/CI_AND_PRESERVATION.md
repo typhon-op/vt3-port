@@ -46,6 +46,10 @@ dependency download step and no version drift to chase; the pinned toolchain is 
 | `build/android/libvt3android.so` | `build.py android` (CMake + NDK clang) | the game library inside the APK; also the `--so` input that repackages without recompiling |
 | `build/android/VT3-Android.apk` | `build.py android` → `android/build_apk.py` | the deliverable |
 
+A full worked build along this path — the resulting library and APK hashes, the exact commands, the
+toolchain pins and how much memory the single `vt3.c` translation unit needs — is recorded in
+`docs/HANDOFF.md`, section *Canonical native engine build and the shipped APK (2026-12-02)*.
+
 Rebuilding **without translating again** is what keeps small changes cheap:
 
 ```sh
