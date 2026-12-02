@@ -54,7 +54,7 @@ public class TouchControls extends BaseActivity {
 
         LinearLayout head = Ui.rowOf(this);
         head.setBackgroundResource(R.drawable.bg_vt3_title);
-        head.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12));
+        Ui.padStartEnd(head, Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12));
         TextView title = Ui.title(this, getString(R.string.touch_edit_title));
         head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView back = Ui.text(this, getString(R.string.touch_edit_done), 12, 0xFFFFFFFF, true);

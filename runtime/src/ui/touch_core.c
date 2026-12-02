@@ -72,11 +72,13 @@ void vt3_stick_apply(const vt3_stick_cfg *c, float dx, float dy, float radius,
     *out_y = ly;
 }
 
-int vt3_mode_update(vt3_mode_state *s, int want_dpad, uint32_t now_ms, uint32_t dwell_ms, int *changed)
+int vt3_mode_update_to(vt3_mode_state *s, int want_dpad, uint32_t now_ms,
+                       uint32_t to_dpad_ms, uint32_t to_analog_ms, int *changed)
 {
     if (changed) *changed = 0;
     if (!s) return VT3_TOUCH_ANALOG;
     int want = want_dpad ? VT3_TOUCH_DPAD : VT3_TOUCH_ANALOG;
+    uint32_t dwell = want == VT3_TOUCH_DPAD ? to_dpad_ms : to_analog_ms;
     if (want == s->mode) {
         s->want = want;
         return s->mode;
@@ -85,13 +87,22 @@ int vt3_mode_update(vt3_mode_state *s, int want_dpad, uint32_t now_ms, uint32_t 
         /* A different request starts the dwell again, so a menu that flickers cannot switch. */
         s->want = want;
         s->since_ms = now_ms;
+        if (dwell == 0) {          /* no dwell asked for on this side: this frame decides */
+            s->mode = want;
+            if (changed) *changed = 1;
+        }
         return s->mode;
     }
-    if ((uint32_t)(now_ms - s->since_ms) >= dwell_ms) {
+    if ((uint32_t)(now_ms - s->since_ms) >= dwell) {
         s->mode = want;
         if (changed) *changed = 1;
     }
     return s->mode;
+}
+
+int vt3_mode_update(vt3_mode_state *s, int want_dpad, uint32_t now_ms, uint32_t dwell_ms, int *changed)
+{
+    return vt3_mode_update_to(s, want_dpad, now_ms, dwell_ms, dwell_ms, changed);
 }
 
 int vt3_repeat_update(vt3_repeat_state *s, int dir, uint32_t now_ms, const vt3_repeat_timing *t)

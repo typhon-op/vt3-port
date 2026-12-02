@@ -437,27 +437,46 @@ static void draw_guide(int lw, int lh)
         "Back/Select   this quick menu",
     };
     int n = (int)(sizeof lines / sizeof lines[0]);
-    float w = 420, h = 64 + n * 20;
-    if (w > lw - 40) w = lw - 40;
-    float x = (lw - w) * 0.5f, y = (lh - h) * 0.5f;
+    float L = (float)lw, H = (float)lh;
+    float w = 420.0f, h = 64.0f + (float)n * 20.0f;
+    /* One page, so it has to fit both ways: the frame decides the scale, and the lines are
+     * ellipsised instead of running under the panel's edge. */
+    float fit = 1.0f;
+    if ((L - 40.0f) / w < fit) fit = (L - 40.0f) / w;
+    if ((H - 40.0f) / h < fit) fit = (H - 40.0f) / h;
+    if (fit < 0.5f) fit = 0.5f;
+    w *= fit;
+    h *= fit;
+    float x = (L - w) * 0.5f, y = (H - h) * 0.5f;
     plate(x, y, w, h, C_PANEL, C_PANEL_EDGE);
     quad(x + 1, y + 1, x + w - 1, y + 4, C_ORANGE);
-    text_center("CONTROLS", lw * 0.5f, y + 14, 2.0f, C_INK);
-    for (int i = 0; i < n; i++)
-        text(lines[i], x + 24, y + 44 + i * 20, 1.5f, C_INK_SOFT);
-    text_center("A / B   back", lw * 0.5f, y + h - 22, 1.3f, C_INK_SOFT);
+    text_center("CONTROLS", L * 0.5f, y + 14.0f * fit, 2.0f * fit, C_INK);
+    for (int i = 0; i < n; i++) {
+        char shown[96];
+        vt3_menu_elide(lines[i], w - 48.0f * fit, 1.5f * fit, shown, sizeof shown);
+        text(shown, x + 24.0f * fit, y + 44.0f * fit + (float)i * 20.0f * fit, 1.5f * fit,
+             C_INK_SOFT);
+    }
+    text_center("A / B   back", L * 0.5f, y + h - 22.0f * fit, 1.3f * fit, C_INK_SOFT);
 }
 
 static void draw_menu(int lw, int lh)
 {
+    float L = (float)lw, H = (float)lh;
+    /* Text, rows and plate shrink together: at full size this is the numbers it always was, and on
+     * a short frame the label is measured against the bar it is drawn in instead of running out of
+     * it. */
+    float fit = vt3_menu_fit(L, H);
+    float px = TEXT * fit;
+
     /* The game's last frame is not kept, so the pause is drawn over a dimmed court-dark plate:
      * the VT3 pause screen dims the match behind it in exactly this way. */
-    quad(0, 0, (float)lw, (float)lh, C_DIM);
+    quad(0, 0, L, H, C_DIM);
 
     /* The plate and the rows come from the layout module, which is also what a tap is hit-tested
      * against (vt3_menu_row_at), so the two cannot disagree. */
     float x, y, w, h;
-    vt3_menu_panel((float)lw, (float)lh, &x, &y, &w, &h);
+    vt3_menu_panel(L, H, &x, &y, &w, &h);
 
     /* Drop shadow, then the translucent silver panel with its orange top rule. */
     quad(x + 6, y + 8, x + w + 6, y + h + 8, C_SHADOW);
@@ -465,40 +484,50 @@ static void draw_menu(int lw, int lh)
     quad(x + 1, y + 1, x + w - 1, y + 5, C_ORANGE);
     quad(x + 1, y + 5, x + w - 1, y + 6, C_GOLD);
 
-    text_center("PAUSED", lw * 0.5f, y + 18, 2.4f, C_INK);
-    text_center("VIRTUA TENNIS 3", lw * 0.5f, y + 44, 1.2f, C_INK_SOFT);
+    text_center("PAUSED", L * 0.5f, y + 18.0f * fit, 2.4f * fit, C_INK);
+    text_center("VIRTUA TENNIS 3", L * 0.5f, y + 44.0f * fit, 1.2f * fit, C_INK_SOFT);
 
     for (int i = 0; i < ROWS; i++) {
-        vt3_menu_row r = vt3_menu_row_rect((float)lw, (float)lh, i);
+        vt3_menu_row r = vt3_menu_row_rect(L, H, i);
         float rx = r.x, ry = r.y, rw = r.w, rh = r.h;
         int on = i == g.sel;
         if (on) {
             quad(rx, ry, rx + rw, ry + rh, C_ORANGE);
-            quad(rx, ry, rx + rw, ry + 3, C_ORANGE_HI);
-            quad(rx, ry + rh - 3, rx + rw, ry + rh, C_ORANGE_LO);
+            quad(rx, ry, rx + rw, ry + 3.0f * fit, C_ORANGE_HI);
+            quad(rx, ry + rh - 3.0f * fit, rx + rw, ry + rh, C_ORANGE_LO);
             /* The navigation arrows either side of the selected row, in the plate's margin. */
-            tri(rx - 8, ry + rh * 0.5f - 7, rx - 8, ry + rh * 0.5f + 7, rx, ry + rh * 0.5f, C_ORANGE);
-            tri(rx + rw + 8, ry + rh * 0.5f - 7, rx + rw + 8, ry + rh * 0.5f + 7, rx + rw,
-                ry + rh * 0.5f, C_ORANGE);
+            tri(rx - 8.0f * fit, ry + rh * 0.5f - 7.0f * fit,
+                rx - 8.0f * fit, ry + rh * 0.5f + 7.0f * fit, rx, ry + rh * 0.5f, C_ORANGE);
+            tri(rx + rw + 8.0f * fit, ry + rh * 0.5f - 7.0f * fit,
+                rx + rw + 8.0f * fit, ry + rh * 0.5f + 7.0f * fit, rx + rw, ry + rh * 0.5f,
+                C_ORANGE);
         } else {
             quad(rx, ry, rx + rw, ry + rh, C_SILVER);
         }
-        char label[96];
+        /* The switch tile keeps its own column on the toggle row; the label gets what is left and
+         * is ellipsised to fit it, so no label can run under the tile. */
+        float pad = 14.0f * fit;
+        float tile = i == 1 ? 88.0f * fit : 0.0f;
+        char label[96], shown[96];
         if (i == 1)
             snprintf(label, sizeof label, "%s: %s", rows[i], touch_on() ? "On" : "Off");
         else
             snprintf(label, sizeof label, "%s", rows[i]);
-        text(label, rx + 14, ry + (rh - 8 * TEXT) * 0.5f, TEXT, on ? C_WHITE : C_INK);
+        vt3_menu_elide(label, rw - pad - tile - pad, px, shown, sizeof shown);
+        text(shown, rx + pad, ry + (rh - 8.0f * px) * 0.5f, px, on ? C_WHITE : C_INK);
         if (i == 1) {
-            float bx = rx + rw - 74;
-            quad(bx, ry + 12, bx + 60, ry + rh - 12, on ? C_WHITE : C_INK);
-            quad(bx + 2, ry + 14, bx + 58, ry + rh - 14,
-                 touch_on() ? (on ? C_ORANGE : C_ORANGE) : (on ? C_ORANGE_LO : C_SILVER));
+            float bx = rx + rw - 74.0f * fit;
+            quad(bx, ry + 12.0f * fit, bx + 60.0f * fit, ry + rh - 12.0f * fit,
+                 on ? C_WHITE : C_INK);
+            quad(bx + 2.0f * fit, ry + 14.0f * fit, bx + 58.0f * fit, ry + rh - 14.0f * fit,
+                 touch_on() ? C_ORANGE : (on ? C_ORANGE_LO : C_SILVER));
         }
     }
 
-    text_center("A  select      B  resume      UP / DOWN  move",
-                lw * 0.5f, y + h - 26, 1.2f, C_INK_SOFT);
+    static const char *hint = "A  select      B  resume      UP / DOWN  move";
+    char hint_shown[96];
+    vt3_menu_elide(hint, w - 24.0f * fit, 1.2f * fit, hint_shown, sizeof hint_shown);
+    text_center(hint_shown, L * 0.5f, y + h - 26.0f * fit, 1.2f * fit, C_INK_SOFT);
 }
 
 static void menu_present(int dw, int dh)

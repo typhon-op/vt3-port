@@ -65,7 +65,7 @@ public class Settings extends BaseActivity {
         /* Header: the game's orange heading band, white capitals, and the way back. */
         LinearLayout head = Ui.rowOf(this);
         head.setBackgroundResource(R.drawable.bg_vt3_title);
-        head.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12));
+        Ui.padStartEnd(head, Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12));
         TextView title = Ui.title(this, getString(R.string.settings_title));
         head.addView(title, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -102,7 +102,7 @@ public class Settings extends BaseActivity {
             t.setPadding(Ui.dp(this, 14), Ui.dp(this, 9), Ui.dp(this, 14), Ui.dp(this, 9));
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            p.rightMargin = Ui.dp(this, 6);
+            p.setMarginEnd(Ui.dp(this, 6));   /* the tab gap follows the reading direction */
             t.setOnClickListener(v -> showTab(index));
             tabs.addView(t, p);
         }

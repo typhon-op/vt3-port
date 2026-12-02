@@ -69,6 +69,15 @@ final class Ui {
     }
 
     /**
+     * Start-to-end padding. Every asymmetric inset in these screens goes through this (or through
+     * setMarginStart), so the Arabic interface mirrors instead of keeping an English left margin on
+     * the right-hand side of the text.
+     */
+    static void padStartEnd(android.view.View v, int start, int top, int end, int bottom) {
+        v.setPaddingRelative(start, top, end, bottom);
+    }
+
+    /**
      * Letter spacing, where it belongs. Arabic joins its letters, and tracking pulls the joins
      * apart into separate shapes, so a right-to-left screen keeps the script's own spacing.
      */
@@ -128,7 +137,7 @@ final class Ui {
         FrameLayout holder = new FrameLayout(c);
         holder.setBackgroundResource(R.drawable.bg_vt3_slant);
         LinearLayout inner = rowOf(c);
-        inner.setPadding(dp(c, 26), dp(c, 13), dp(c, 22), dp(c, 13));
+        padStartEnd(inner, dp(c, 26), dp(c, 13), dp(c, 22), dp(c, 13));
         TextView name = text(c, label, 20, color(c, R.color.vt3_white), true);
         name.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD_ITALIC));
         name.setAllCaps(true);
@@ -147,7 +156,7 @@ final class Ui {
             h.setTag("hint");
             LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            hp.leftMargin = dp(c, 12);
+            hp.setMarginStart(dp(c, 12));   /* the gap follows the reading direction */
             inner.addView(h, hp);
         }
         holder.addView(inner);
@@ -203,7 +212,7 @@ final class Ui {
         if (control != null) {
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            cp.leftMargin = dp(c, 12);
+            cp.setMarginStart(dp(c, 12));
             top.addView(control, cp);
         }
         outer.addView(top);
