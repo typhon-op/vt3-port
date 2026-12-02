@@ -54,16 +54,10 @@ not flip it, and a rally frame cancels a half-finished quiet run, so a few light
 caused it, and `VT3_TRACE_FRAMES=1` prints the count for every frame, so the screens can be checked
 against a log on a device.
 
-The switch follows the d-pad mode rather than the raw menu signal, so the picture changes exactly
-when the input starts stepping, and the dwell is per direction (`vt3_mode_update_to`): 140 ms on the
-way into a guest menu, so one quiet frame in a rally cannot repaint the controls, and none on the way
-out, because a frame the detector has confirmed as a rally is authoritative — the full layout is
-drawn on that same frame. The port's own pause menu asks for no dwell in either direction. A quiet
-intro is classified as a menu, which costs the match layout at most the detector's second rally frame
-(one frame at 60 fps); that is the classifier settling, not a dwell, and `tools/touchtest` pins both
-halves of it. In menu mode the stick's centre is the cross's centre even with the floating profile,
-since the cross does not move. The in-match layout is untouched — same code, same positions, same
-hit test.
+The switch follows the d-pad mode itself (`vt3_mode_update`, 140 ms dwell) rather than the raw menu
+signal, so the picture changes exactly when the input starts stepping. In menu mode the stick's
+centre is the cross's centre even with the floating profile, since the cross does not move. The
+in-match layout is untouched — same code, same positions, same hit test.
 
 ## It hides itself when real hardware is in use
 

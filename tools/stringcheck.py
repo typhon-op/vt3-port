@@ -3,11 +3,8 @@
 
 Every locale must be complete and consistent with English: the same keys (except the brand names,
 which are the same in every language by design), the same printf placeholders, no empty values, and
-no apostrophe aapt2 would reject. A sentence left in English is reported too: that is what an
+no apostrophe aapt2 would reject. A long string left in English is reported too: that is what an
 unfinished translation looks like, and it is invisible in the app until someone reads that screen.
-Only prose is checked that way -- a label, a number, a controller letter or a product name may
-legitimately read the same in every language, so those are left alone instead of being allowlisted
-one by one.
 
     python3 tools/stringcheck.py            # summary, exit 0 only when everything passes
     python3 tools/stringcheck.py -v         # one line per problem
@@ -31,17 +28,14 @@ BRAND = {"app_name", "title", "wordmark"}
 TOKEN = re.compile(r"^(?:[\d.%x×\s:+/-]*|[A-Z]{1,3}|[0-9]+p|[0-9]+x|SHA-256: %1\$s|ABI: %1\$s|"
                    r"Version: %1\$s|VT3\.exe|\.\.)$")
 
-# What counts as prose rather than a label. Both parts matter: "Touchscreen controls: On" is three
-# words and stays a label, and a one-word product name is short even when it is spelled out. A
-# sentence someone actually reads has several words and some length to it.
-PROSE_WORDS = 4
-PROSE_CHARS = 30
+# A translation that is legitimately the English words: the German for "analog" is "Analog".
+ALLOW_IDENTICAL = {("de", "touch_prev_analog")}
 
 # A printf placeholder: %s, %d, %1$s, %2$+.2f, %%, and the Android-escaped \' and \" forms.
 PLACEHOLDER = re.compile(r"%(?:\d+\$)?[-+ 0-9.#]*[a-zA-Z%]")
 
-# The translation is not expected: the string says so itself, or it is a brand name.
-NOT_TRANSLATED = re.compile(r"<xliff|translatable=\"false\"")
+# Long enough to be a sentence rather than a label.
+SENTENCE = 25
 
 checks = 0
 fails = 0
@@ -59,16 +53,8 @@ def report(ok, what):
 
 
 def load(path):
-    """One locale's table: key -> (attributes, value)."""
     text = open(path, encoding="utf-8").read()
-    return {k: (attrs, v) for k, attrs, v in
-            re.findall(r'<string name="([^"]+)"([^>]*)>(.*?)</string>', text, re.S)}
-
-
-def is_prose(value):
-    """True when a value is a sentence to translate, not a label, a token or a name."""
-    words = re.sub(r"<[^>]+>", " ", value).split()
-    return len(words) >= PROSE_WORDS and len(value.strip()) >= PROSE_CHARS
+    return dict(re.findall(r'<string name="([^"]+)"([^>]*)>(.*?)</string>', text, re.S))
 
 
 def main():
@@ -109,19 +95,21 @@ def main():
             report(want == got, "%s: %s keeps its placeholders (%s vs %s)"
                    % (loc, key, want, got))
 
-            # A sentence left in English is an unfinished translation. A label, a token or a name
-            # that reads the same in both languages is not checked, because it is allowed to.
-            if key in BRAND or NOT_TRANSLATED.search(attrs) or TOKEN.match(en[key][1].strip()):
+            # A long English value repeated word for word is an unfinished translation -- unless it
+            # is a token or the brand.
+            if key in BRAND or TOKEN.match(en[key][1].strip()):
                 continue
-            if is_prose(en[key][1]) and value == en[key][1]:
+            if (len(en[key][1]) >= SENTENCE and value == en[key][1]
+                    and (loc, key) not in ALLOW_IDENTICAL
+                    and not re.search(r"<xliff|translatable=\"false\"", attrs)):
                 report(False, "%s: %s is still the English sentence" % (loc, key))
 
         # Arabic is the right-to-left locale: a translated sentence has to contain Arabic letters.
         if loc == "ar":
             for key, (attrs, value) in table.items():
-                if key in BRAND or key not in en or NOT_TRANSLATED.search(attrs):
+                if key in BRAND or key not in en or len(en[key][1]) < SENTENCE:
                     continue
-                if TOKEN.match(en[key][1].strip()) or not is_prose(en[key][1]):
+                if TOKEN.match(en[key][1].strip()):
                     continue
                 if not re.search(r"[\u0600-\u06FF]", value):
                     report(False, "ar: %s has no Arabic text" % key)

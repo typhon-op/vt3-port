@@ -10,12 +10,10 @@
 #define PANEL_HEAD 66.0f
 #define PANEL_FOOT 34.0f
 
-/* The frame keeps this much clear around the plate. Nothing shrinks past 40 %: below that the text
- * would not be legible anyway, and a frame that small is a resolution setting, not a target. The
- * floor is only a legibility guard -- the fit keeps the plate on the frame down to a 170 px logical
- * height, which covers every frame the port renders (the smallest is 480x270). */
+/* The frame keeps this much clear around the plate, and nothing shrinks past 55 % -- below that the
+ * text would not be legible anyway, and a frame that small is a resolution setting, not a target. */
 #define PANEL_MARGIN 10.0f
-#define PANEL_FIT_MIN 0.40f
+#define PANEL_FIT_MIN 0.55f
 
 static float clampf(float v, float lo, float hi)
 {

@@ -20,7 +20,7 @@ typedef struct vt3_menu_row {
 } vt3_menu_row;
 
 /* The scale the whole plate is drawn at: 1 on any frame that can hold it, and a smaller factor
- * (never below 0.40) on one that cannot, so the panel, the rows and the text shrink together
+ * (never below 0.55) on one that cannot, so the panel, the rows and the text shrink together
  * instead of the plate running off a short frame. Callers that draw text multiply their glyph size
  * by this, which is what keeps a label inside its bar on a 640x360 frame. */
 float vt3_menu_fit(float lw, float lh);
