@@ -56,13 +56,6 @@ typedef struct {
  * change *changed is set to 1 and the caller must release whatever the old mode was holding. */
 int vt3_mode_update(vt3_mode_state *s, int want_dpad, uint32_t now_ms, uint32_t dwell_ms, int *changed);
 
-/* The same, with one dwell per direction. A caller that has an authoritative answer for one side
- * (the port's own pause menu, or a frame the detector has confirmed as a rally) passes 0 there, so
- * the picture follows on that frame instead of a dwell later; a menu that only looks quiet for a
- * frame still cannot flip the other way. */
-int vt3_mode_update_to(vt3_mode_state *s, int want_dpad, uint32_t now_ms,
-                       uint32_t to_dpad_ms, uint32_t to_analog_ms, int *changed);
-
 /* ---- menu navigation repeat ----------------------------------------------- */
 
 enum { VT3_DPAD_NONE = -1, VT3_DPAD_UP = 0, VT3_DPAD_DOWN = 1, VT3_DPAD_LEFT = 2, VT3_DPAD_RIGHT = 3 };

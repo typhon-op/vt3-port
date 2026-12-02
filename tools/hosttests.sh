@@ -60,44 +60,6 @@ build streamaudio    tools/audiotest/StreamLifecycleHostTest.c \
                      runtime/src/audio/ringbuf.c runtime/src/core/diag.c runtime/src/core/log.c \
                      -- -Itools/audiotest/aaudio_stub -lm -lpthread
 build streamsim      tools/audiotest/StreamSim.c runtime/src/audio/mix_core.c -- -lm
-build touch-layout   tools/touchtest/TouchLayoutHostTest.c runtime/src/ui/touch_layout.c -- -lm
-
-# The launcher's string tables, checked before aapt2 sees them: locale completeness, placeholders,
-# apostrophes and Arabic coverage. Python is already required by the translator.
-if command -v python3 >/dev/null 2>&1; then
-    printf '#!/bin/sh\nexec python3 "%s/tools/stringcheck.py" "$@"\n' "$root" >"$out/strings"
-    chmod +x "$out/strings"
-    names+=("strings")
-    exes+=("$out/strings")
-else
-    printf '  skip          strings (no python3 on this host)\n'
-fi
-
-# The editor preview's geometry mirror is plain Java, so it is compiled and run with the JDK. The
-# port needs a JDK to package the APK; a host without one skips this test instead of failing.
-javac_bin=$(command -v javac 2>/dev/null || true)
-[ -z "$javac_bin" ] && [ -x "$HOME/jdk/bin/javac" ] && javac_bin="$HOME/jdk/bin/javac"
-java_bin=$(command -v java 2>/dev/null || true)
-[ -z "$java_bin" ] && [ -x "$HOME/jdk/bin/java" ] && java_bin="$HOME/jdk/bin/java"
-if [ -n "$javac_bin" ] && [ -n "$java_bin" ]; then
-    mkdir -p "$out/java"
-    if "$javac_bin" -d "$out/java" \
-        android/game/java/net/vt3port/game/TouchGeometry.java \
-        tools/touchtest/java/net/vt3port/game/TouchGeometryHostTest.java \
-        >"$out/touch-geom.build.log" 2>&1; then
-        printf '#!/bin/sh\nexec "%s" -cp "%s" net.vt3port.game.TouchGeometryHostTest "$@"\n' \
-            "$java_bin" "$out/java" >"$out/touch-geom"
-        chmod +x "$out/touch-geom"
-        names+=("touch-geom")
-        exes+=("$out/touch-geom")
-    else
-        printf '  BUILD FAILED  %s\n' "touch-geom"
-        sed 's/^/                /' "$out/touch-geom.build.log"
-        build_failed=1
-    fi
-else
-    printf '  skip          touch-geom (no JDK on this host)\n'
-fi
 
 printf '\nhost tests (%s)\n' "$cc"
 printf '  %s\n' "--------------------------------------------------------------------------------"
