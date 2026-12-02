@@ -27,6 +27,7 @@ public class TouchPreview extends BaseActivity {
     TouchConfig cfg;
     PreviewView view;
     TextView status, lockButton;
+    String[] layouts, profiles, controls;   /* names, one for one with TouchConfig's ids */
 
     @Override
     protected void onCreate(Bundle state) {
@@ -48,28 +49,34 @@ public class TouchPreview extends BaseActivity {
     }
 
     View build() {
+        layouts = TouchConfig.layoutNames(this);
+        profiles = TouchConfig.profileNames(this);
+        controls = TouchConfig.ctlNames(this);
+
         LinearLayout page = Ui.column(this);
         page.setBackgroundColor(0xFF101215);
 
         LinearLayout head = Ui.rowOf(this);
         head.setBackgroundResource(R.drawable.bg_tab_selected);
         head.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
-        TextView title = Ui.title(this, "PREVIEW");
+        TextView title = Ui.title(this, getString(R.string.touch_prev_title));
         head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        lockButton = Ui.text(this, cfg.locked() ? "UNLOCK" : "LOCK", 12, 0xFFFFFFFF, true);
+        lockButton = Ui.text(this, getString(cfg.locked()
+                ? R.string.touch_prev_unlock : R.string.touch_prev_lock), 12, 0xFFFFFFFF, true);
         lockButton.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6));
         lockButton.setOnClickListener(v -> {
             cfg.setI("lock", cfg.locked() ? 0 : 1);
             cfg.save(this);
             DiagLog.i("touch", "preview: layout " + (cfg.locked() ? "locked" : "unlocked"));
-            lockButton.setText(cfg.locked() ? "UNLOCK" : "LOCK");
+            lockButton.setText(getString(cfg.locked()
+                    ? R.string.touch_prev_unlock : R.string.touch_prev_lock));
             view.sel = -1;
             view.invalidate();
             updateHint();
         });
         head.addView(lockButton);
 
-        TextView back = Ui.text(this, "BACK", 12, 0xFFFFFFFF, true);
+        TextView back = Ui.text(this, getString(R.string.touch_prev_back), 12, 0xFFFFFFFF, true);
         back.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
         back.setOnClickListener(v -> finish());
         head.addView(back);
@@ -90,9 +97,8 @@ public class TouchPreview extends BaseActivity {
     }
 
     void updateHint() {
-        status.setText(cfg.locked()
-                ? "Layout locked: drag disabled. Touch the controls to test the stick, buttons and swipe."
-                : "Editing: drag a control to move it, drag its orange handle to resize. Changes save on release.");
+        status.setText(getString(cfg.locked()
+                ? R.string.touch_prev_hint_locked : R.string.touch_prev_hint_editing));
     }
 
     /** Draws and tests the layout. The geometry mirrors runtime/src/ui/touch_controls.c layout(). */
@@ -230,7 +236,9 @@ public class TouchPreview extends BaseActivity {
                         g[4] / 2, g[4] / 2, p);
                 p.setStyle(android.graphics.Paint.Style.FILL);
 
-                String label = i == 0 ? "STICK" : i == 9 ? "SWIPE" : TouchConfig.CTL_NAMES[i].toUpperCase(Locale.US);
+                String label = i == 0 ? getString(R.string.touch_prev_stick)
+                        : i == 9 ? getString(R.string.touch_prev_swipe)
+                        : controls[i].toUpperCase(Locale.US);
                 c.drawText(label, g[0] - label.length() * 7 * s * 1.2f, g[1] + 8 * s, text);
             }
 
@@ -260,26 +268,31 @@ public class TouchPreview extends BaseActivity {
             text.setColor(0xFF9FE0A8);
             float y = 40 * s * 1.2f;
             String[] lines = {
-                    "Mode: " + (cfg.locked() ? "layout locked" : "layout unlocked"),
-                    "Layout: " + TouchConfig.LAYOUT_NAMES[TouchControls.indexOf(TouchConfig.LAYOUT_IDS, cfg.layout())],
-                    "Stick: " + TouchConfig.PROFILE_NAMES[TouchControls.indexOf(TouchConfig.PROFILE_IDS, cfg.profile())],
-                    String.format(Locale.US, "Analog X %+.2f  Y %+.2f", lx, ly),
-                    "Buttons: " + maskText(pressedMask),
-                    "Pointers: " + pointerCount,
-                    "Swipe: " + (swipeDir < 0 ? "-" : TouchConfig.DIRS[swipeDir].toUpperCase(Locale.US))
-                            + (swipeFired ? " -> " + cfg.s("swipe.map." + TouchConfig.DIRS[swipeDir], "?").toUpperCase(Locale.US) : ""),
+                    getString(R.string.touch_prev_mode,
+                            getString(cfg.locked()
+                                    ? R.string.touch_prev_mode_locked : R.string.touch_prev_mode_editing)),
+                    getString(R.string.touch_prev_layout,
+                            layouts[TouchControls.indexOf(TouchConfig.LAYOUT_IDS, cfg.layout())]),
+                    getString(R.string.touch_prev_profile,
+                            profiles[TouchControls.indexOf(TouchConfig.PROFILE_IDS, cfg.profile())]),
+                    getString(R.string.touch_prev_analog, lx, ly),
+                    getString(R.string.touch_prev_buttons, maskText(pressedMask)),
+                    getString(R.string.touch_prev_pointers, pointerCount),
+                    getString(R.string.touch_prev_swipe_line,
+                            swipeDir < 0 ? "-" : TouchConfig.DIRS[swipeDir].toUpperCase(Locale.US))
+                            + (swipeFired ? " -> " + cfg.s("swipe.map." + TouchConfig.DIRS[swipeDir], "?")
+                                    .toUpperCase(Locale.US) : ""),
             };
             for (String line : lines) {
                 c.drawText(line, 24 * s, y, text);
                 y += 30 * s * 1.2f;
             }
-            if (status != null) status.setText("Analog/d-pad mode in the game is chosen by the runtime from the "
-                    + "game's own state; this screen always tests the analog stick.");
+            if (status != null) status.setText(getString(R.string.touch_prev_note));
         }
 
         String maskText(int mask) {
             StringBuilder b = new StringBuilder();
-            for (int i = 1; i < 9; i++) if ((mask & (1 << i)) != 0) b.append(TouchConfig.CTL_NAMES[i]).append(' ');
+            for (int i = 1; i < 9; i++) if ((mask & (1 << i)) != 0) b.append(controls[i]).append(' ');
             return b.length() == 0 ? "-" : b.toString().trim();
         }
 

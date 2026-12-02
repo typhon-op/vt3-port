@@ -320,4 +320,123 @@
     <string name="overlay_position_hint">يبقي التراكب بعيداً عن أدوات التحكم على الشاشة</string>
     <string name="settings_next_match">المباراة القادمة</string>
     <string name="settings_apply_note">حد الإطارات ودقة العرض ومقياس العرض والتحسين الاتجاهي والظلال والشاشة العريضة تُقرأ عند بدء المباراة: التغيير يسري على المباراة القادمة، بما فيها مباراة تبدأ بعد العودة إلى القائمة الرئيسية.</string>
+
+    <!-- عناصر التحكم على الشاشة: المحرر ومعاينته وأسماء المعرّفات المحفوظة. -->
+    <string name="settings_customize">تخصيص عناصر التحكم والأنماط والتخطيطات</string>
+    <string name="touch_edit_title">التحكم باللمس</string>
+    <string name="touch_edit_done">تم</string>
+    <string name="touch_edit_status">التخطيط %1$s  •  العصا %2$s  •  %3$s</string>
+    <string name="touch_edit_locked">التخطيط مقفل</string>
+    <string name="touch_edit_unlocked">التخطيط غير مقفل</string>
+    <string name="touch_edit_layout_section">التخطيط والعصا</string>
+    <string name="touch_edit_layout">التخطيط</string>
+    <string name="touch_edit_layout_hint">«قياسي» هو تخطيط الأزرار الأصلي</string>
+    <string name="touch_edit_profile">نمط العصا</string>
+    <string name="touch_edit_profile_hint">مستقل عن تخطيط الأزرار</string>
+    <string name="touch_edit_lock">قفل التخطيط</string>
+    <string name="touch_edit_lock_hint">مقفل: لا تحركات عرضية أثناء اللعب</string>
+    <string name="touch_edit_stick_section">سلوك العصا</string>
+    <string name="touch_edit_deadzone">المنطقة الميتة</string>
+    <string name="touch_edit_sensitivity">الحساسية</string>
+    <string name="touch_edit_range">أقصى مدى</string>
+    <string name="touch_edit_progressive">استجابة تدريجية</string>
+    <string name="touch_edit_floating">عصا عائمة</string>
+    <string name="touch_edit_invertx">عكس X</string>
+    <string name="touch_edit_inverty">عكس Y</string>
+    <string name="touch_edit_controls_section">عناصر التحكم في هذا التخطيط</string>
+    <string name="touch_edit_control">تحرير عنصر التحكم</string>
+    <string name="touch_edit_control_hint">الموضع والحجم والعتامة والظهور</string>
+    <string name="touch_edit_removed">أُزيل عنصر التحكم هذا من التخطيط.</string>
+    <string name="touch_edit_visible">ظاهر في التخطيط.</string>
+    <string name="touch_edit_hidden">مخفي (يبقى في التخطيط ولا يُرسم).</string>
+    <string name="touch_edit_pos_x">الموضع X</string>
+    <string name="touch_edit_pos_y">الموضع Y</string>
+    <string name="touch_edit_size">الحجم</string>
+    <string name="touch_edit_opacity">العتامة</string>
+    <string name="touch_edit_lock_row">%1$s: افتح قفل التخطيط لتغييره.</string>
+    <string name="touch_edit_hide">إخفاء</string>
+    <string name="touch_edit_show">إظهار</string>
+    <string name="touch_edit_remove">إزالة</string>
+    <string name="touch_edit_restore">استعادة</string>
+    <string name="touch_edit_remove_ask">أإزالة %1$s من هذا التخطيط؟</string>
+    <string name="touch_edit_swipe_section">تمرير بزر واحد</string>
+    <string name="touch_edit_swipe">تفعيل لوحة التمرير</string>
+    <string name="touch_edit_swipe_hint">التمريرات ترسل زر التسديد المعيَّن</string>
+    <string name="touch_edit_swipe_distance">مسافة التمرير</string>
+    <string name="touch_edit_swipe_note">تمرير لأعلى/لأسفل/لليسار/لليمين يرسل %1$s/%2$s/%3$s/%4$s. إبقاء الإصبع يبقي ذلك الزر مضغوطًا، وهكذا يعمل الضغط نفسه في ذراع التحكم.</string>
+    <string name="touch_edit_preview_section">المعاينة وإعادة الضبط</string>
+    <string name="touch_edit_preview">معاينة عناصر التحكم واختبارها</string>
+    <string name="touch_edit_undo">تراجع</string>
+    <string name="touch_edit_redo">إعادة</string>
+    <string name="touch_edit_reset_layout">إعادة ضبط التخطيط</string>
+    <string name="touch_edit_reset_layout_ask">أإعادة ضبط هذا التخطيط إلى إعداداته الافتراضية؟</string>
+    <string name="touch_edit_reset_profile">إعادة ضبط النمط</string>
+    <string name="touch_edit_backup">نسخة احتياطية</string>
+    <string name="touch_edit_backup_ok">حُفظ الإعداد كنسخة احتياطية</string>
+    <string name="touch_edit_backup_failed">تعذّر حفظ الإعداد</string>
+    <string name="touch_edit_restore_backup">استعادة النسخة الاحتياطية</string>
+    <string name="touch_edit_restore_ask">أاستبدال التخطيط الحالي بآخر نسخة احتياطية محفوظة؟</string>
+    <string name="touch_edit_no_backup">لا توجد نسخة احتياطية صالحة</string>
+    <string name="touch_edit_note">تُحفظ الإعدادات تلقائيًا. تقرأ اللعبة touch.cfg أثناء عملها، لذا تسري التغييرات على الإطار التالي؛ ويختار وضع العصا (تناظري/اتجاهات) اللعبة من تلقاء نفسه.</string>
+    <string name="touch_edit_locked_toast">التخطيط مقفل: افتح قفله أولاً</string>
+    <string name="touch_edit_save_failed">تعذّر الحفظ: الإعداد السابق ما زال معمولاً به</string>
+    <string name="touch_edit_problem_newer">كُتب touch.cfg بإصدار أحدث من التطبيق</string>
+    <string name="touch_edit_problem_unreadable">تعذّرت قراءة touch.cfg؛ التخطيط المرفق قيد الاستخدام</string>
+
+    <string name="touch_prev_title">معاينة</string>
+    <string name="touch_prev_unlock">فتح القفل</string>
+    <string name="touch_prev_lock">قفل</string>
+    <string name="touch_prev_back">رجوع</string>
+    <string name="touch_prev_hint_locked">التخطيط مقفل: السحب معطّل. المس عناصر التحكم لاختبار العصا والأزرار والتمرير.</string>
+    <string name="touch_prev_hint_editing">تحرير: اسحب عنصر تحكم لنقله، واسحب مقبضه البرتقالي لتغيير حجمه. تُحفظ التغييرات عند الإفلات.</string>
+    <string name="touch_prev_stick">العصا</string>
+    <string name="touch_prev_swipe">تمرير</string>
+    <string name="touch_prev_mode">الوضع: %1$s</string>
+    <string name="touch_prev_mode_locked">التخطيط مقفل</string>
+    <string name="touch_prev_mode_editing">التخطيط غير مقفل</string>
+    <string name="touch_prev_layout">التخطيط: %1$s</string>
+    <string name="touch_prev_profile">العصا: %1$s</string>
+    <string name="touch_prev_analog">تناظري X %1$+.2f  Y %2$+.2f</string>
+    <string name="touch_prev_buttons">الأزرار: %1$s</string>
+    <string name="touch_prev_pointers">المؤشرات: %1$d</string>
+    <string name="touch_prev_swipe_line">التمرير: %1$s</string>
+    <string name="touch_prev_note">يختار وقت التشغيل وضع العصا (تناظري/اتجاهات) في اللعبة من حالة اللعبة نفسها؛ هذه الشاشة تختبر العصا التناظرية دائمًا.</string>
+
+    <!-- أسماء التخطيطات وأنماط العصا وعناصر التحكم، اسم لكل معرّف محفوظ. -->
+    <string name="touch_layout_standard">قياسي</string>
+    <string name="touch_layout_compact">مدمج</string>
+    <string name="touch_layout_swipe">تمرير</string>
+    <string name="touch_layout_custom1">مخصص 1</string>
+    <string name="touch_layout_custom2">مخصص 2</string>
+    <string name="touch_profile_default">افتراضي</string>
+    <string name="touch_profile_classic">كلاسيكي</string>
+    <string name="touch_profile_floating">عائم</string>
+    <string name="touch_profile_dynamic">ديناميكي</string>
+    <string name="touch_profile_custom1">مخصص 1</string>
+    <string name="touch_profile_custom2">مخصص 2</string>
+    <string name="touch_ctl_stick">العصا اليسرى</string>
+    <string name="touch_ctl_a">A</string>
+    <string name="touch_ctl_b">B</string>
+    <string name="touch_ctl_x">X</string>
+    <string name="touch_ctl_y">Y</string>
+    <string name="touch_ctl_lb">LB</string>
+    <string name="touch_ctl_rb">RB</string>
+    <string name="touch_ctl_select">اختيار</string>
+    <string name="touch_ctl_start">بدء</string>
+    <string name="touch_ctl_swipe">تمرير بزر واحد</string>
+    <string name="touch_ctl_menu">زر القائمة</string>
+
+    <!-- The real mapping the DirectInput shim implements. -->
+    <string-array name="controls_guide">
+        <item>A / إكس &#8212; تسبين علوي (ضربة مسطحة عند الضغط مع إبقاء العصا في المنتصف)</item>
+        <item>B / دائرة &#8212; قطع</item>
+        <item>X / مربع &#8212; لوب</item>
+        <item>Y / مثلث &#8212; ضربة ساقطة</item>
+        <item>العصا اليسرى &#8212; الحركة؛ العصا تحرك أيضًا أزرار الاتجاهات، لذا تُستعمل القوائم</item>
+        <item>العصا اليمنى &#8212; ضربة مهارية</item>
+        <item>LB / RB &#8212; مُعدِّل للضربات المتقدمة</item>
+        <item>بدء &#8212; إيقاف مؤقت / فتح القائمة الرئيسية للعبة</item>
+        <item>رجوع / اختيار &#8212; قائمة المنفذ السريعة (عناصر التحكم على الشاشة، الدليل، الإعدادات)</item>
+        <item>دليل &#8212; قائمة المنفذ السريعة، على أذرع التحكم التي تبلغ عنه</item>
+    </string-array>
 </resources>

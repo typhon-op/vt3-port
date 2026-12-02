@@ -69,6 +69,22 @@ event that is not from a gamepad/joystick source marks a keyboard present
 cannot report a device being removed without Java — so the controls hide on the first hardware input
 and stay hidden. `VT3_TOUCH_FORCE=1` overrides this and always shows the controls (for testing).
 
+## The editor and preview screens
+
+The layout editor ("Customize controls, profiles and layouts" in Settings) and its preview/test
+screen are Java, not part of the native overlay: `TouchControls.java` and `TouchPreview.java` under
+`android/game/java/net/vt3port/game/`. Both screens are localized. Every visible string — headings,
+row labels and hints, section titles, slider and toggle labels, buttons, dialog questions, the
+status line, the preview's canvas diagnostics and the toasts — comes from
+`android/game/res/values/strings.xml` (the `touch_edit_*` and `touch_prev_*` keys), with complete
+translations in `values-ar`, `values-de`, `values-es`, `values-fr` and `values-it`. The names of the
+layouts, the stick profiles and the controls are resources as well, one string per stored id
+(`touch_layout_*`, `touch_profile_*`, `touch_ctl_*`), listed in the same order as `LAYOUT_IDS`,
+`PROFILE_IDS` and `CTL_IDS`, so a translation cannot put a name on a value it does not mean. Only
+what is drawn is translated: the keys and values in `touch.cfg` stay the English ids (`standard`,
+`a`, `up`, ...), so an existing file keeps working in every language. The controls guide in Settings
+is a translated `controls_guide` string array for the same reason.
+
 ## How it is built
 
 * `runtime/src/ui/touch_controls.c` holds the layout, hit testing, drawing and the input mapping.

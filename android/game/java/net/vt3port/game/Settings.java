@@ -332,7 +332,7 @@ public class Settings extends BaseActivity {
                 Markers.flag(root, "touch_mono", false),
                 on -> Markers.writeFlag(root, "touch_mono", on)));
 
-        content.addView(Ui.button(this, "Customize controls, profiles and layouts",
+        content.addView(Ui.button(this, getString(R.string.settings_customize),
                 v -> startActivity(new Intent(this, TouchControls.class))));
         content.addView(Ui.button(this, getString(R.string.settings_controls_guide),
                 v -> controlsGuide()));

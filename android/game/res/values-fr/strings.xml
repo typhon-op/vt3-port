@@ -314,4 +314,123 @@
     <string name="overlay_position_hint">Garde la superposition hors des commandes à l\'écran</string>
     <string name="settings_next_match">prochain match</string>
     <string name="settings_apply_note">La limite de fréquence, la résolution, l\'échelle de rendu, l\'anisotropie, les ombres et le format large sont lus au début d\'un match : un changement s\'applique au match suivant, y compris celui lancé après un retour au menu principal.</string>
+
+    <!-- Commandes à l\'écran : l\'éditeur, son aperçu et les noms des ids enregistrés. -->
+    <string name="settings_customize">Personnaliser les commandes, les profils et les dispositions</string>
+    <string name="touch_edit_title">Commandes à l\'écran</string>
+    <string name="touch_edit_done">TERMINÉ</string>
+    <string name="touch_edit_status">Disposition %1$s  •  Stick %2$s  •  %3$s</string>
+    <string name="touch_edit_locked">Disposition verrouillée</string>
+    <string name="touch_edit_unlocked">Disposition DÉVERROUILLÉE</string>
+    <string name="touch_edit_layout_section">Disposition et stick</string>
+    <string name="touch_edit_layout">Disposition</string>
+    <string name="touch_edit_layout_hint">« Standard » est la disposition d\'origine des boutons</string>
+    <string name="touch_edit_profile">Profil du stick</string>
+    <string name="touch_edit_profile_hint">Indépendant de la disposition des boutons</string>
+    <string name="touch_edit_lock">Verrouiller la disposition</string>
+    <string name="touch_edit_lock_hint">Verrouillée : aucun déplacement accidentel pendant le jeu</string>
+    <string name="touch_edit_stick_section">Comportement du stick</string>
+    <string name="touch_edit_deadzone">Zone morte</string>
+    <string name="touch_edit_sensitivity">Sensibilité</string>
+    <string name="touch_edit_range">Course maximale</string>
+    <string name="touch_edit_progressive">Réponse progressive</string>
+    <string name="touch_edit_floating">Stick flottant</string>
+    <string name="touch_edit_invertx">Inverser X</string>
+    <string name="touch_edit_inverty">Inverser Y</string>
+    <string name="touch_edit_controls_section">Commandes de cette disposition</string>
+    <string name="touch_edit_control">Modifier la commande</string>
+    <string name="touch_edit_control_hint">Position, taille, opacité, visibilité</string>
+    <string name="touch_edit_removed">Cette commande est retirée de la disposition.</string>
+    <string name="touch_edit_visible">Visible dans la disposition.</string>
+    <string name="touch_edit_hidden">Masquée (conservée dans la disposition, non dessinée).</string>
+    <string name="touch_edit_pos_x">Position X</string>
+    <string name="touch_edit_pos_y">Position Y</string>
+    <string name="touch_edit_size">Taille</string>
+    <string name="touch_edit_opacity">Opacité</string>
+    <string name="touch_edit_lock_row">%1$s : déverrouillez la disposition pour la modifier.</string>
+    <string name="touch_edit_hide">Masquer</string>
+    <string name="touch_edit_show">Afficher</string>
+    <string name="touch_edit_remove">Retirer</string>
+    <string name="touch_edit_restore">Restaurer</string>
+    <string name="touch_edit_remove_ask">Retirer %1$s de cette disposition ?</string>
+    <string name="touch_edit_swipe_section">Balayage à un bouton</string>
+    <string name="touch_edit_swipe">Activer la zone de balayage</string>
+    <string name="touch_edit_swipe_hint">Le balayage envoie le bouton de frappe associé</string>
+    <string name="touch_edit_swipe_distance">Distance de balayage</string>
+    <string name="touch_edit_swipe_note">Un balayage vers le haut/bas/la gauche/la droite envoie %1$s/%2$s/%3$s/%4$s. Maintenir le doigt maintient ce bouton enfoncé, comme le maintien propre de la manette.</string>
+    <string name="touch_edit_preview_section">Aperçu et réinitialisation</string>
+    <string name="touch_edit_preview">Aperçu et test des commandes</string>
+    <string name="touch_edit_undo">Annuler</string>
+    <string name="touch_edit_redo">Rétablir</string>
+    <string name="touch_edit_reset_layout">Réinitialiser la disposition</string>
+    <string name="touch_edit_reset_layout_ask">Réinitialiser cette disposition à ses valeurs par défaut ?</string>
+    <string name="touch_edit_reset_profile">Réinitialiser le profil</string>
+    <string name="touch_edit_backup">Sauvegarde</string>
+    <string name="touch_edit_backup_ok">Configuration enregistrée comme sauvegarde</string>
+    <string name="touch_edit_backup_failed">Impossible d\'enregistrer la configuration</string>
+    <string name="touch_edit_restore_backup">Restaurer la sauvegarde</string>
+    <string name="touch_edit_restore_ask">Remplacer la disposition actuelle par la dernière sauvegarde ?</string>
+    <string name="touch_edit_no_backup">Aucune sauvegarde utilisable</string>
+    <string name="touch_edit_note">Les réglages sont enregistrés automatiquement. Le jeu lit touch.cfg pendant son exécution : les changements s\'appliquent à l\'image suivante ; le mode analogique/croix du stick dépend du jeu.</string>
+    <string name="touch_edit_locked_toast">La disposition est verrouillée : déverrouillez-la d\'abord</string>
+    <string name="touch_edit_save_failed">Enregistrement impossible : la configuration précédente reste en place</string>
+    <string name="touch_edit_problem_newer">touch.cfg a été écrit par une version plus récente de l\'application</string>
+    <string name="touch_edit_problem_unreadable">touch.cfg n\'a pas pu être lu ; la disposition fournie est utilisée</string>
+
+    <string name="touch_prev_title">Aperçu</string>
+    <string name="touch_prev_unlock">DÉVERROUILLER</string>
+    <string name="touch_prev_lock">VERROUILLER</string>
+    <string name="touch_prev_back">Retour</string>
+    <string name="touch_prev_hint_locked">Disposition verrouillée : glisser désactivé. Touchez les commandes pour tester le stick, les boutons et le balayage.</string>
+    <string name="touch_prev_hint_editing">Modification : faites glisser une commande pour la déplacer, sa poignée orange pour la redimensionner. Les changements sont enregistrés au relâchement.</string>
+    <string name="touch_prev_stick">STICK</string>
+    <string name="touch_prev_swipe">BALAYAGE</string>
+    <string name="touch_prev_mode">Mode : %1$s</string>
+    <string name="touch_prev_mode_locked">disposition verrouillée</string>
+    <string name="touch_prev_mode_editing">disposition déverrouillée</string>
+    <string name="touch_prev_layout">Disposition : %1$s</string>
+    <string name="touch_prev_profile">Stick : %1$s</string>
+    <string name="touch_prev_analog">Analogique X %1$+.2f  Y %2$+.2f</string>
+    <string name="touch_prev_buttons">Boutons : %1$s</string>
+    <string name="touch_prev_pointers">Pointeurs : %1$d</string>
+    <string name="touch_prev_swipe_line">Balayage : %1$s</string>
+    <string name="touch_prev_note">Le mode analogique/croix dans le jeu est choisi par le moteur d\'après l\'état du jeu ; cet écran teste toujours le stick analogique.</string>
+
+    <!-- Noms des dispositions, des profils de stick et des commandes, un par id enregistré. -->
+    <string name="touch_layout_standard">Standard</string>
+    <string name="touch_layout_compact">Compact</string>
+    <string name="touch_layout_swipe">Balayage</string>
+    <string name="touch_layout_custom1">Personnalisée 1</string>
+    <string name="touch_layout_custom2">Personnalisée 2</string>
+    <string name="touch_profile_default">Par défaut</string>
+    <string name="touch_profile_classic">Classique</string>
+    <string name="touch_profile_floating">Flottant</string>
+    <string name="touch_profile_dynamic">Dynamique</string>
+    <string name="touch_profile_custom1">Personnalisé 1</string>
+    <string name="touch_profile_custom2">Personnalisé 2</string>
+    <string name="touch_ctl_stick">Stick gauche</string>
+    <string name="touch_ctl_a">A</string>
+    <string name="touch_ctl_b">B</string>
+    <string name="touch_ctl_x">X</string>
+    <string name="touch_ctl_y">Y</string>
+    <string name="touch_ctl_lb">LB</string>
+    <string name="touch_ctl_rb">RB</string>
+    <string name="touch_ctl_select">Sélection</string>
+    <string name="touch_ctl_start">Start</string>
+    <string name="touch_ctl_swipe">Balayage à un bouton</string>
+    <string name="touch_ctl_menu">Bouton Menu</string>
+
+    <!-- The real mapping the DirectInput shim implements. -->
+    <string-array name="controls_guide">
+        <item>A / Croix &#8212; lift (coup à plat en maintenant le stick au centre)</item>
+        <item>B / Cercle &#8212; slice</item>
+        <item>X / Carré &#8212; lob</item>
+        <item>Y / Triangle &#8212; amorti</item>
+        <item>Stick gauche &#8212; déplacement ; le stick pilote aussi la croix directionnelle, donc les menus se naviguent</item>
+        <item>Stick droit &#8212; coup technique</item>
+        <item>LB / RB &#8212; modificateur des coups avancés</item>
+        <item>Start &#8212; pause / ouvrir le menu principal du jeu</item>
+        <item>Retour / Sélection &#8212; le menu rapide du port (commandes à l\'écran, guide, réglages)</item>
+        <item>Guide &#8212; le menu rapide du port, sur les manettes qui le signalent</item>
+    </string-array>
 </resources>

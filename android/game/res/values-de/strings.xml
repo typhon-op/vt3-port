@@ -314,4 +314,123 @@
     <string name="overlay_position_hint">Hält das Overlay frei von der Bildschirmsteuerung</string>
     <string name="settings_next_match">nächstes Match</string>
     <string name="settings_apply_note">Bildratenlimit, Auflösung, Render-Skalierung, Anisotropie, Schatten und Breitbild werden beim Start eines Matches gelesen: eine Änderung gilt für das nächste Match, auch für eines, das nach der Rückkehr ins Hauptmenü beginnt.</string>
+
+    <!-- Bildschirmsteuerung: der Editor, seine Vorschau und die Namen der gespeicherten ids. -->
+    <string name="settings_customize">Steuerung, Profile und Anordnungen anpassen</string>
+    <string name="touch_edit_title">Bildschirmsteuerung</string>
+    <string name="touch_edit_done">FERTIG</string>
+    <string name="touch_edit_status">Anordnung %1$s  •  Stick %2$s  •  %3$s</string>
+    <string name="touch_edit_locked">Anordnung gesperrt</string>
+    <string name="touch_edit_unlocked">Anordnung ENTSPERRT</string>
+    <string name="touch_edit_layout_section">Anordnung und Stick</string>
+    <string name="touch_edit_layout">Anordnung</string>
+    <string name="touch_edit_layout_hint">Standard ist die ursprüngliche Tastenanordnung</string>
+    <string name="touch_edit_profile">Stick-Profil</string>
+    <string name="touch_edit_profile_hint">Unabhängig von der Tastenanordnung</string>
+    <string name="touch_edit_lock">Anordnung sperren</string>
+    <string name="touch_edit_lock_hint">Gesperrt: keine versehentlichen Verschiebungen im Spiel</string>
+    <string name="touch_edit_stick_section">Stick-Verhalten</string>
+    <string name="touch_edit_deadzone">Totzone</string>
+    <string name="touch_edit_sensitivity">Empfindlichkeit</string>
+    <string name="touch_edit_range">Maximaler Bereich</string>
+    <string name="touch_edit_progressive">Progressive Reaktion</string>
+    <string name="touch_edit_floating">Schwebender Stick</string>
+    <string name="touch_edit_invertx">X umkehren</string>
+    <string name="touch_edit_inverty">Y umkehren</string>
+    <string name="touch_edit_controls_section">Steuerung in dieser Anordnung</string>
+    <string name="touch_edit_control">Steuerung bearbeiten</string>
+    <string name="touch_edit_control_hint">Position, Größe, Deckkraft, Sichtbarkeit</string>
+    <string name="touch_edit_removed">Diese Steuerung ist aus der Anordnung entfernt.</string>
+    <string name="touch_edit_visible">In der Anordnung sichtbar.</string>
+    <string name="touch_edit_hidden">Versteckt (in der Anordnung behalten, nicht gezeichnet).</string>
+    <string name="touch_edit_pos_x">Position X</string>
+    <string name="touch_edit_pos_y">Position Y</string>
+    <string name="touch_edit_size">Größe</string>
+    <string name="touch_edit_opacity">Deckkraft</string>
+    <string name="touch_edit_lock_row">%1$s: Anordnung entsperren, um sie zu ändern.</string>
+    <string name="touch_edit_hide">Ausblenden</string>
+    <string name="touch_edit_show">Einblenden</string>
+    <string name="touch_edit_remove">Entfernen</string>
+    <string name="touch_edit_restore">Wiederherstellen</string>
+    <string name="touch_edit_remove_ask">%1$s aus dieser Anordnung entfernen?</string>
+    <string name="touch_edit_swipe_section">Wischen mit einer Taste</string>
+    <string name="touch_edit_swipe">Wischfeld aktivieren</string>
+    <string name="touch_edit_swipe_hint">Wischen sendet die zugeordnete Schusstaste</string>
+    <string name="touch_edit_swipe_distance">Wischdistanz</string>
+    <string name="touch_edit_swipe_note">Wischen nach oben/unten/links/rechts sendet %1$s/%2$s/%3$s/%4$s. Der Finger hält diese Taste gedrückt, so wie es das eigene Halten des Gamepads tut.</string>
+    <string name="touch_edit_preview_section">Vorschau und Zurücksetzen</string>
+    <string name="touch_edit_preview">Steuerung ansehen und testen</string>
+    <string name="touch_edit_undo">Rückgängig</string>
+    <string name="touch_edit_redo">Wiederholen</string>
+    <string name="touch_edit_reset_layout">Anordnung zurücksetzen</string>
+    <string name="touch_edit_reset_layout_ask">Diese Anordnung auf ihre Standardwerte zurücksetzen?</string>
+    <string name="touch_edit_reset_profile">Profil zurücksetzen</string>
+    <string name="touch_edit_backup">Sicherung</string>
+    <string name="touch_edit_backup_ok">Einstellung als Sicherung gespeichert</string>
+    <string name="touch_edit_backup_failed">Die Einstellung konnte nicht gespeichert werden</string>
+    <string name="touch_edit_restore_backup">Sicherung wiederherstellen</string>
+    <string name="touch_edit_restore_ask">Die aktuelle Anordnung durch die zuletzt gesicherte ersetzen?</string>
+    <string name="touch_edit_no_backup">Es gibt keine brauchbare Sicherung</string>
+    <string name="touch_edit_note">Einstellungen werden automatisch gespeichert. Das Spiel liest touch.cfg während des Laufs, Änderungen gelten also ab dem nächsten Frame; den Analog-/Steuerkreuz-Modus des Sticks wählt das Spiel selbst.</string>
+    <string name="touch_edit_locked_toast">Die Anordnung ist gesperrt: erst entsperren</string>
+    <string name="touch_edit_save_failed">Speichern fehlgeschlagen: die vorherige Einstellung bleibt aktiv</string>
+    <string name="touch_edit_problem_newer">touch.cfg wurde von einer neueren Version der App geschrieben</string>
+    <string name="touch_edit_problem_unreadable">touch.cfg konnte nicht gelesen werden; die mitgelieferte Anordnung ist aktiv</string>
+
+    <string name="touch_prev_title">Vorschau</string>
+    <string name="touch_prev_unlock">ENTSPERREN</string>
+    <string name="touch_prev_lock">SPERREN</string>
+    <string name="touch_prev_back">Zurück</string>
+    <string name="touch_prev_hint_locked">Anordnung gesperrt: Ziehen deaktiviert. Berühre die Steuerung, um Stick, Tasten und Wischen zu testen.</string>
+    <string name="touch_prev_hint_editing">Bearbeiten: eine Steuerung ziehen, um sie zu verschieben; den orangen Griff ziehen, um ihre Größe zu ändern. Änderungen werden beim Loslassen gespeichert.</string>
+    <string name="touch_prev_stick">STICK</string>
+    <string name="touch_prev_swipe">WISCHEN</string>
+    <string name="touch_prev_mode">Modus: %1$s</string>
+    <string name="touch_prev_mode_locked">Anordnung gesperrt</string>
+    <string name="touch_prev_mode_editing">Anordnung entsperrt</string>
+    <string name="touch_prev_layout">Anordnung: %1$s</string>
+    <string name="touch_prev_profile">Stick: %1$s</string>
+    <string name="touch_prev_analog">Analog X %1$+.2f  Y %2$+.2f</string>
+    <string name="touch_prev_buttons">Tasten: %1$s</string>
+    <string name="touch_prev_pointers">Zeiger: %1$d</string>
+    <string name="touch_prev_swipe_line">Wischen: %1$s</string>
+    <string name="touch_prev_note">Den Analog-/Steuerkreuz-Modus im Spiel wählt die Laufzeit aus dem Zustand des Spiels selbst; dieser Bildschirm testet immer den Analog-Stick.</string>
+
+    <!-- Namen der Anordnungen, Stick-Profile und Steuerungen, je eine für eine gespeicherte id. -->
+    <string name="touch_layout_standard">Standard</string>
+    <string name="touch_layout_compact">Kompakt</string>
+    <string name="touch_layout_swipe">Wischen</string>
+    <string name="touch_layout_custom1">Eigene 1</string>
+    <string name="touch_layout_custom2">Eigene 2</string>
+    <string name="touch_profile_default">Standard</string>
+    <string name="touch_profile_classic">Klassisch</string>
+    <string name="touch_profile_floating">Schwebend</string>
+    <string name="touch_profile_dynamic">Dynamisch</string>
+    <string name="touch_profile_custom1">Eigene 1</string>
+    <string name="touch_profile_custom2">Eigene 2</string>
+    <string name="touch_ctl_stick">Linker Stick</string>
+    <string name="touch_ctl_a">A</string>
+    <string name="touch_ctl_b">B</string>
+    <string name="touch_ctl_x">X</string>
+    <string name="touch_ctl_y">Y</string>
+    <string name="touch_ctl_lb">LB</string>
+    <string name="touch_ctl_rb">RB</string>
+    <string name="touch_ctl_select">Auswählen</string>
+    <string name="touch_ctl_start">Start</string>
+    <string name="touch_ctl_swipe">Wischen mit einer Taste</string>
+    <string name="touch_ctl_menu">Menütaste</string>
+
+    <!-- The real mapping the DirectInput shim implements. -->
+    <string-array name="controls_guide">
+        <item>A / Kreuz &#8212; Topspin (flacher Schlag, wenn mit zentriertem Stick gehalten)</item>
+        <item>B / Kreis &#8212; Slice</item>
+        <item>X / Quadrat &#8212; Lob</item>
+        <item>Y / Dreieck &#8212; Stoppball</item>
+        <item>Linker Stick &#8212; Bewegung; der Stick steuert auch das Steuerkreuz, sodass Menüs navigierbar sind</item>
+        <item>Rechter Stick &#8212; Skill Shot</item>
+        <item>LB / RB &#8212; Modifikator für die fortgeschrittenen Schläge</item>
+        <item>Start &#8212; Pause / das Hauptmenü des Spiels öffnen</item>
+        <item>Zurück / Auswählen &#8212; das Schnellmenü des Ports (Bildschirmsteuerung, Übersicht, Einstellungen)</item>
+        <item>Guide &#8212; das Schnellmenü des Ports, auf Pads, die ihn melden</item>
+    </string-array>
 </resources>

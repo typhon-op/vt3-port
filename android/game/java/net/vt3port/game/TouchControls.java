@@ -55,9 +55,9 @@ public class TouchControls extends BaseActivity {
         LinearLayout head = Ui.rowOf(this);
         head.setBackgroundResource(R.drawable.bg_vt3_title);
         head.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12));
-        TextView title = Ui.title(this, "TOUCHSCREEN CONTROLS");
+        TextView title = Ui.title(this, getString(R.string.touch_edit_title));
         head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView back = Ui.text(this, "DONE", 12, 0xFFFFFFFF, true);
+        TextView back = Ui.text(this, getString(R.string.touch_edit_done), 12, 0xFFFFFFFF, true);
         back.setBackgroundResource(R.drawable.bg_vt3_pill);
         back.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 6));
         back.setOnClickListener(v -> finish());
@@ -82,94 +82,104 @@ public class TouchControls extends BaseActivity {
 
     void rebuild() {
         content.removeAllViews();
+        String[] layouts = TouchConfig.layoutNames(this);
+        String[] profiles = TouchConfig.profileNames(this);
+        String[] controls = TouchConfig.ctlNames(this);
         status.setText(cfg.problem != null ? cfg.problem
-                : "Layout " + TouchConfig.LAYOUT_NAMES[indexOf(TouchConfig.LAYOUT_IDS, cfg.layout())]
-                  + "  •  Stick " + TouchConfig.PROFILE_NAMES[indexOf(TouchConfig.PROFILE_IDS, cfg.profile())]
-                  + "  •  " + (cfg.locked() ? "Layout locked" : "Layout UNLOCKED"));
+                : getString(R.string.touch_edit_status,
+                    layouts[indexOf(TouchConfig.LAYOUT_IDS, cfg.layout())],
+                    profiles[indexOf(TouchConfig.PROFILE_IDS, cfg.profile())],
+                    getString(cfg.locked() ? R.string.touch_edit_locked : R.string.touch_edit_unlocked)));
 
-        content.addView(Ui.section(this, "Layout and stick"));
+        content.addView(Ui.section(this, getString(R.string.touch_edit_layout_section)));
 
-        layoutPick = picker(TouchConfig.LAYOUT_NAMES, indexOf(TouchConfig.LAYOUT_IDS, cfg.layout()), i -> {
+        layoutPick = picker(layouts, indexOf(TouchConfig.LAYOUT_IDS, cfg.layout()), i -> {
             snapshot();
             cfg.set("layout", TouchConfig.LAYOUT_IDS[i]);
             save("layout " + TouchConfig.LAYOUT_IDS[i]);
         });
-        content.addView(Ui.row(this, "Layout", "Standard is the original button layout", layoutPick));
+        content.addView(Ui.row(this, getString(R.string.touch_edit_layout),
+                getString(R.string.touch_edit_layout_hint), layoutPick));
 
-        profilePick = picker(TouchConfig.PROFILE_NAMES, indexOf(TouchConfig.PROFILE_IDS, cfg.profile()), i -> {
+        profilePick = picker(profiles, indexOf(TouchConfig.PROFILE_IDS, cfg.profile()), i -> {
             snapshot();
             cfg.set("profile", TouchConfig.PROFILE_IDS[i]);
             save("profile " + TouchConfig.PROFILE_IDS[i]);
         });
-        content.addView(Ui.row(this, "Stick profile", "Independent of the button layout", profilePick));
+        content.addView(Ui.row(this, getString(R.string.touch_edit_profile),
+                getString(R.string.touch_edit_profile_hint), profilePick));
 
         Switch lock = Ui.toggle(this, cfg.locked(), (b, on) -> {
             snapshot();
             cfg.setI("lock", on ? 1 : 0);
             save(on ? "layout locked" : "layout unlocked");
         });
-        content.addView(Ui.row(this, "Lock layout", "Locked: no accidental moves while playing", lock));
+        content.addView(Ui.row(this, getString(R.string.touch_edit_lock),
+                getString(R.string.touch_edit_lock_hint), lock));
 
-        content.addView(Ui.section(this, "Stick behaviour"));
-        profileSlider("Dead zone", "prof.deadzone", 0, 60, Math.round(cfg.f("p." + cfg.profile() + ".deadzone", 0.14f) * 100), "%",
+        content.addView(Ui.section(this, getString(R.string.touch_edit_stick_section)));
+        profileSlider(getString(R.string.touch_edit_deadzone), "prof.deadzone", 0, 60, Math.round(cfg.f("p." + cfg.profile() + ".deadzone", 0.14f) * 100), "%",
                 v -> cfg.setF("p." + cfg.profile() + ".deadzone", v / 100f));
-        profileSlider("Sensitivity", "prof.sens", 50, 200, Math.round(cfg.f("p." + cfg.profile() + ".sensitivity", 1f) * 100), "%",
+        profileSlider(getString(R.string.touch_edit_sensitivity), "prof.sens", 50, 200, Math.round(cfg.f("p." + cfg.profile() + ".sensitivity", 1f) * 100), "%",
                 v -> cfg.setF("p." + cfg.profile() + ".sensitivity", v / 100f));
-        profileSlider("Maximum range", "prof.range", 50, 150, Math.round(cfg.f("p." + cfg.profile() + ".range", 1f) * 100), "%",
+        profileSlider(getString(R.string.touch_edit_range), "prof.range", 50, 150, Math.round(cfg.f("p." + cfg.profile() + ".range", 1f) * 100), "%",
                 v -> cfg.setF("p." + cfg.profile() + ".range", v / 100f));
-        profileToggle("Progressive response", "p." + cfg.profile() + ".progressive");
-        profileToggle("Floating stick", "p." + cfg.profile() + ".floating");
-        profileToggle("Invert X", "p." + cfg.profile() + ".invertx");
-        profileToggle("Invert Y", "p." + cfg.profile() + ".inverty");
+        profileToggle(getString(R.string.touch_edit_progressive), "p." + cfg.profile() + ".progressive");
+        profileToggle(getString(R.string.touch_edit_floating), "p." + cfg.profile() + ".floating");
+        profileToggle(getString(R.string.touch_edit_invertx), "p." + cfg.profile() + ".invertx");
+        profileToggle(getString(R.string.touch_edit_inverty), "p." + cfg.profile() + ".inverty");
 
-        content.addView(Ui.section(this, "Controls in this layout"));
-        controlPick = picker(TouchConfig.CTL_NAMES, editing, i -> {
+        content.addView(Ui.section(this, getString(R.string.touch_edit_controls_section)));
+        controlPick = picker(controls, editing, i -> {
             editing = i;
             rebuild();
         });
-        content.addView(Ui.row(this, "Edit control", "Position, size, opacity, visibility", controlPick));
+        content.addView(Ui.row(this, getString(R.string.touch_edit_control),
+                getString(R.string.touch_edit_control_hint), controlPick));
 
         String ctl = TouchConfig.CTL_IDS[editing];
         boolean locked = cfg.locked();
-        content.addView(Ui.note(this, cfg.ctlRemoved(ctl) ? "This control is removed from the layout."
-                : cfg.ctlVisible(ctl) ? "Visible in the layout." : "Hidden (kept in the layout, not drawn)."));
+        content.addView(Ui.note(this, cfg.ctlRemoved(ctl) ? getString(R.string.touch_edit_removed)
+                : cfg.ctlVisible(ctl) ? getString(R.string.touch_edit_visible)
+                : getString(R.string.touch_edit_hidden)));
 
-        ctlSlider("Position X", 0, 100, Math.round(percentX(ctl) * 100), v -> {
+        ctlSlider(getString(R.string.touch_edit_pos_x), 0, 100, Math.round(percentX(ctl) * 100), v -> {
             cfg.detachFromPreset();
             cfg.setF(cfg.key(ctl, "x"), v / 100f);
         }, locked);
-        ctlSlider("Position Y", 0, 100, Math.round(percentY(ctl) * 100), v -> {
+        ctlSlider(getString(R.string.touch_edit_pos_y), 0, 100, Math.round(percentY(ctl) * 100), v -> {
             cfg.detachFromPreset();
             cfg.setF(cfg.key(ctl, "y"), v / 100f);
         }, locked);
-        ctlSlider("Size", 50, 250, Math.round(cfg.ctlSize(ctl) * 100), v -> {
+        ctlSlider(getString(R.string.touch_edit_size), 50, 250, Math.round(cfg.ctlSize(ctl) * 100), v -> {
             cfg.detachFromPreset();
             cfg.setF(cfg.key(ctl, "size"), v / 100f);
         }, locked);
-        ctlSlider("Opacity", 15, 100, Math.round(cfg.ctlOpacity(ctl) * 100), v -> {
+        ctlSlider(getString(R.string.touch_edit_opacity), 15, 100, Math.round(cfg.ctlOpacity(ctl) * 100), v -> {
             cfg.detachFromPreset();
             cfg.setF(cfg.key(ctl, "opacity"), v / 100f);
         }, false);
 
         LinearLayout row = Ui.rowOf(this);
-        row.addView(button("Hide", v -> {
+        row.addView(button(getString(R.string.touch_edit_hide), v -> {
             snapshot();
             cfg.setI(cfg.key(ctl, "visible"), 0);
             save("hide " + ctl);
         }));
-        row.addView(button("Show", v -> {
+        row.addView(button(getString(R.string.touch_edit_show), v -> {
             snapshot();
             cfg.setI(cfg.key(ctl, "visible"), 1);
             cfg.setI(cfg.key(ctl, "removed"), 0);
             save("show " + ctl);
         }));
-        row.addView(button("Remove", v -> confirm("Remove " + TouchConfig.CTL_NAMES[editing] + " from this layout?",
+        row.addView(button(getString(R.string.touch_edit_remove), v -> confirm(
+                getString(R.string.touch_edit_remove_ask, controls[editing]),
                 () -> {
                     snapshot();
                     cfg.setI(cfg.key(ctl, "removed"), 1);
                     save("remove " + ctl);
                 }, locked)));
-        row.addView(button("Restore", v -> {
+        row.addView(button(getString(R.string.touch_edit_restore), v -> {
             snapshot();
             cfg.setI(cfg.key(ctl, "removed"), 0);
             cfg.setI(cfg.key(ctl, "visible"), 1);
@@ -177,35 +187,35 @@ public class TouchControls extends BaseActivity {
         }));
         content.addView(row);
 
-        content.addView(Ui.section(this, "One-Button Swipe"));
+        content.addView(Ui.section(this, getString(R.string.touch_edit_swipe_section)));
         Switch swipe = Ui.toggle(this, cfg.swipeEnabled(), (b, on) -> {
             snapshot();
             cfg.setI("swipe.enabled", on ? 1 : 0);
             if (on) cfg.setI(cfg.key("swipe", "removed"), 0);
             save("swipe " + (on ? "on" : "off"));
         });
-        content.addView(Ui.row(this, "Enable swipe pad", "Swipes send the mapped shot button", swipe));
-        profileSlider("Swipe distance", "swipe.dist", 2, 50,
+        content.addView(Ui.row(this, getString(R.string.touch_edit_swipe),
+                getString(R.string.touch_edit_swipe_hint), swipe));
+        profileSlider(getString(R.string.touch_edit_swipe_distance), "swipe.dist", 2, 50,
                 Math.round(cfg.f("swipe.min_dist", 0.18f) * 100), "%",
                 v -> cfg.setF("swipe.min_dist", v / 100f));
-        content.addView(Ui.note(this, "Swipe up/down/left/right send "
-                + cfg.s("swipe.map.up", "a").toUpperCase() + "/" + cfg.s("swipe.map.down", "b").toUpperCase()
-                + "/" + cfg.s("swipe.map.left", "x").toUpperCase() + "/" + cfg.s("swipe.map.right", "y").toUpperCase()
-                + ". Holding the finger keeps that button held, which is how the gamepad's own hold behaves."));
+        content.addView(Ui.note(this, getString(R.string.touch_edit_swipe_note,
+                cfg.s("swipe.map.up", "a").toUpperCase(), cfg.s("swipe.map.down", "b").toUpperCase(),
+                cfg.s("swipe.map.left", "x").toUpperCase(), cfg.s("swipe.map.right", "y").toUpperCase())));
 
-        content.addView(Ui.section(this, "Preview and reset"));
-        content.addView(button("Preview and test controls", v -> {
+        content.addView(Ui.section(this, getString(R.string.touch_edit_preview_section)));
+        content.addView(button(getString(R.string.touch_edit_preview), v -> {
             Intent i = new Intent(this, TouchPreview.class);
             startActivity(i);
         }));
         LinearLayout row2 = Ui.rowOf(this);
-        row2.addView(button("Undo", v -> {
+        row2.addView(button(getString(R.string.touch_edit_undo), v -> {
             if (undo.isEmpty()) return;
             redo.push(cfg.snapshot());
             cfg.restoreSnapshot(undo.pop());
             save("undo");
         }));
-        row2.addView(button("Redo", v -> {
+        row2.addView(button(getString(R.string.touch_edit_redo), v -> {
             if (redo.isEmpty()) return;
             undo.push(cfg.snapshot());
             cfg.restoreSnapshot(redo.pop());
@@ -214,12 +224,13 @@ public class TouchControls extends BaseActivity {
         content.addView(row2);
 
         LinearLayout row3 = Ui.rowOf(this);
-        row3.addView(button("Reset layout", v -> confirm("Reset this layout to its defaults?", () -> {
+        row3.addView(button(getString(R.string.touch_edit_reset_layout), v -> confirm(
+                getString(R.string.touch_edit_reset_layout_ask), () -> {
             snapshot();
             cfg.resetLayout();
             save("reset layout");
         }, false)));
-        row3.addView(button("Reset profile", v -> {
+        row3.addView(button(getString(R.string.touch_edit_reset_profile), v -> {
             snapshot();
             cfg.resetProfile();
             save("reset profile");
@@ -227,11 +238,13 @@ public class TouchControls extends BaseActivity {
         content.addView(row3);
 
         LinearLayout row4 = Ui.rowOf(this);
-        row4.addView(button("Backup", v -> {
+        row4.addView(button(getString(R.string.touch_edit_backup), v -> {
             boolean ok = cfg.save(this);
-            toast(ok ? "Configuration saved as the backup" : "Could not save the configuration");
+            toast(ok ? getString(R.string.touch_edit_backup_ok)
+                    : getString(R.string.touch_edit_backup_failed));
         }));
-        row4.addView(button("Restore backup", v -> confirm("Replace the current layout with the last saved backup?",
+        row4.addView(button(getString(R.string.touch_edit_restore_backup), v -> confirm(
+                getString(R.string.touch_edit_restore_ask),
                 () -> {
                     if (cfg.restoreBackup(this)) {
                         cfg = TouchConfig.load(this);
@@ -239,14 +252,12 @@ public class TouchControls extends BaseActivity {
                         redo.clear();
                         rebuild();
                     } else {
-                        toast("There is no usable backup");
+                        toast(getString(R.string.touch_edit_no_backup));
                     }
                 }, false)));
         content.addView(row4);
 
-        content.addView(Ui.note(this, "Settings are saved automatically. The game reads touch.cfg while it "
-                + "runs, so changes apply to the next frame; the stick's analog/d-pad mode follows the game "
-                + "on its own."));
+        content.addView(Ui.note(this, getString(R.string.touch_edit_note)));
     }
 
     /* ---- helpers --------------------------------------------------------------------- */
@@ -291,7 +302,7 @@ public class TouchControls extends BaseActivity {
 
     void ctlSlider(String label, int min, int max, int value, IntConsumer onSet, boolean locked) {
         if (locked) {
-            content.addView(Ui.note(this, label + ": unlock the layout to change it."));
+            content.addView(Ui.note(this, getString(R.string.touch_edit_lock_row, label)));
             return;
         }
         content.addView(slider(label, min, max, value, "%", v -> {
@@ -347,12 +358,12 @@ public class TouchControls extends BaseActivity {
         boolean ok = cfg.save(this);
         DiagLog.i("touch", what + (ok ? "" : " (save failed)"));
         rebuild();
-        if (!ok) toast("Could not save: the previous configuration is still in place");
+        if (!ok) toast(getString(R.string.touch_edit_save_failed));
     }
 
     void confirm(String question, Runnable0 yes, boolean locked) {
         if (locked) {
-            toast("Layout is locked: unlock it first");
+            toast(getString(R.string.touch_edit_locked_toast));
             return;
         }
         new AlertDialog.Builder(this)

@@ -314,4 +314,123 @@
     <string name="overlay_position_hint">Tiene la sovrapposizione lontano dai controlli su schermo</string>
     <string name="settings_next_match">prossima partita</string>
     <string name="settings_apply_note">Limite dei fotogrammi, risoluzione, scala di rendering, anisotropia, ombre e schermo ampio vengono letti all\'inizio di una partita: una modifica vale per la partita successiva, compresa quella avviata dopo il ritorno al menu principale.</string>
+
+    <!-- Comandi a schermo: l\'editor, la sua anteprima e i nomi degli id salvati. -->
+    <string name="settings_customize">Personalizza comandi, profili e disposizioni</string>
+    <string name="touch_edit_title">Comandi a schermo</string>
+    <string name="touch_edit_done">FATTO</string>
+    <string name="touch_edit_status">Disposizione %1$s  •  Stick %2$s  •  %3$s</string>
+    <string name="touch_edit_locked">Disposizione bloccata</string>
+    <string name="touch_edit_unlocked">Disposizione SBLOCCATA</string>
+    <string name="touch_edit_layout_section">Disposizione e stick</string>
+    <string name="touch_edit_layout">Disposizione</string>
+    <string name="touch_edit_layout_hint">«Standard» è la disposizione originale dei pulsanti</string>
+    <string name="touch_edit_profile">Profilo dello stick</string>
+    <string name="touch_edit_profile_hint">Indipendente dalla disposizione dei pulsanti</string>
+    <string name="touch_edit_lock">Blocca la disposizione</string>
+    <string name="touch_edit_lock_hint">Bloccata: nessuno spostamento accidentale durante il gioco</string>
+    <string name="touch_edit_stick_section">Comportamento dello stick</string>
+    <string name="touch_edit_deadzone">Zona morta</string>
+    <string name="touch_edit_sensitivity">Sensibilità</string>
+    <string name="touch_edit_range">Corsa massima</string>
+    <string name="touch_edit_progressive">Risposta progressiva</string>
+    <string name="touch_edit_floating">Stick flottante</string>
+    <string name="touch_edit_invertx">Inverti X</string>
+    <string name="touch_edit_inverty">Inverti Y</string>
+    <string name="touch_edit_controls_section">Comandi di questa disposizione</string>
+    <string name="touch_edit_control">Modifica comando</string>
+    <string name="touch_edit_control_hint">Posizione, dimensione, opacità, visibilità</string>
+    <string name="touch_edit_removed">Questo comando è rimosso dalla disposizione.</string>
+    <string name="touch_edit_visible">Visibile nella disposizione.</string>
+    <string name="touch_edit_hidden">Nascosto (resta nella disposizione, non disegnato).</string>
+    <string name="touch_edit_pos_x">Posizione X</string>
+    <string name="touch_edit_pos_y">Posizione Y</string>
+    <string name="touch_edit_size">Dimensione</string>
+    <string name="touch_edit_opacity">Opacità</string>
+    <string name="touch_edit_lock_row">%1$s: sblocca la disposizione per modificarla.</string>
+    <string name="touch_edit_hide">Nascondi</string>
+    <string name="touch_edit_show">Mostra</string>
+    <string name="touch_edit_remove">Rimuovi</string>
+    <string name="touch_edit_restore">Ripristina</string>
+    <string name="touch_edit_remove_ask">Rimuovere %1$s da questa disposizione?</string>
+    <string name="touch_edit_swipe_section">Scorrimento a un pulsante</string>
+    <string name="touch_edit_swipe">Attiva il pad di scorrimento</string>
+    <string name="touch_edit_swipe_hint">Lo scorrimento invia il pulsante di tiro assegnato</string>
+    <string name="touch_edit_swipe_distance">Distanza di scorrimento</string>
+    <string name="touch_edit_swipe_note">Scorri su/giù/sinistra/destra per inviare %1$s/%2$s/%3$s/%4$s. Tenere il dito tiene premuto quel pulsante, come fa la tenuta del gamepad stesso.</string>
+    <string name="touch_edit_preview_section">Anteprima e ripristino</string>
+    <string name="touch_edit_preview">Prova i comandi in anteprima</string>
+    <string name="touch_edit_undo">Annulla</string>
+    <string name="touch_edit_redo">Ripeti</string>
+    <string name="touch_edit_reset_layout">Ripristina la disposizione</string>
+    <string name="touch_edit_reset_layout_ask">Ripristinare questa disposizione ai valori predefiniti?</string>
+    <string name="touch_edit_reset_profile">Ripristina il profilo</string>
+    <string name="touch_edit_backup">Copia di sicurezza</string>
+    <string name="touch_edit_backup_ok">Configurazione salvata come copia di sicurezza</string>
+    <string name="touch_edit_backup_failed">Impossibile salvare la configurazione</string>
+    <string name="touch_edit_restore_backup">Ripristina la copia di sicurezza</string>
+    <string name="touch_edit_restore_ask">Sostituire la disposizione attuale con l\'ultima copia salvata?</string>
+    <string name="touch_edit_no_backup">Non c\'è nessuna copia utilizzabile</string>
+    <string name="touch_edit_note">Le impostazioni vengono salvate automaticamente. Il gioco legge touch.cfg mentre è in esecuzione, quindi le modifiche valgono dal fotogramma successivo; la modalità analogica/croce direzionale dello stick dipende dal gioco stesso.</string>
+    <string name="touch_edit_locked_toast">La disposizione è bloccata: sbloccala prima</string>
+    <string name="touch_edit_save_failed">Salvataggio non riuscito: la configurazione precedente resta in vigore</string>
+    <string name="touch_edit_problem_newer">touch.cfg è stato scritto da una versione più recente dell\'app</string>
+    <string name="touch_edit_problem_unreadable">Impossibile leggere touch.cfg; viene usata la disposizione fornita</string>
+
+    <string name="touch_prev_title">Anteprima</string>
+    <string name="touch_prev_unlock">SBLOCCA</string>
+    <string name="touch_prev_lock">BLOCCA</string>
+    <string name="touch_prev_back">Indietro</string>
+    <string name="touch_prev_hint_locked">Disposizione bloccata: trascinamento disattivato. Tocca i comandi per provare stick, pulsanti e scorrimento.</string>
+    <string name="touch_prev_hint_editing">Modifica: trascina un comando per spostarlo, la sua maniglia arancione per ridimensionarlo. Le modifiche si salvano al rilascio.</string>
+    <string name="touch_prev_stick">STICK</string>
+    <string name="touch_prev_swipe">SCORRI</string>
+    <string name="touch_prev_mode">Modalità: %1$s</string>
+    <string name="touch_prev_mode_locked">disposizione bloccata</string>
+    <string name="touch_prev_mode_editing">disposizione sbloccata</string>
+    <string name="touch_prev_layout">Disposizione: %1$s</string>
+    <string name="touch_prev_profile">Stick: %1$s</string>
+    <string name="touch_prev_analog">Analogico X %1$+.2f  Y %2$+.2f</string>
+    <string name="touch_prev_buttons">Pulsanti: %1$s</string>
+    <string name="touch_prev_pointers">Puntatori: %1$d</string>
+    <string name="touch_prev_swipe_line">Scorrimento: %1$s</string>
+    <string name="touch_prev_note">La modalità analogica/croce direzionale nel gioco è scelta dal runtime in base allo stato del gioco stesso; questa schermata prova sempre lo stick analogico.</string>
+
+    <!-- Nomi delle disposizioni, dei profili di stick e dei comandi, uno per id salvato. -->
+    <string name="touch_layout_standard">Standard</string>
+    <string name="touch_layout_compact">Compatta</string>
+    <string name="touch_layout_swipe">Scorrimento</string>
+    <string name="touch_layout_custom1">Personalizzata 1</string>
+    <string name="touch_layout_custom2">Personalizzata 2</string>
+    <string name="touch_profile_default">Predefinito</string>
+    <string name="touch_profile_classic">Classico</string>
+    <string name="touch_profile_floating">Flottante</string>
+    <string name="touch_profile_dynamic">Dinamico</string>
+    <string name="touch_profile_custom1">Personalizzato 1</string>
+    <string name="touch_profile_custom2">Personalizzato 2</string>
+    <string name="touch_ctl_stick">Stick sinistro</string>
+    <string name="touch_ctl_a">A</string>
+    <string name="touch_ctl_b">B</string>
+    <string name="touch_ctl_x">X</string>
+    <string name="touch_ctl_y">Y</string>
+    <string name="touch_ctl_lb">LB</string>
+    <string name="touch_ctl_rb">RB</string>
+    <string name="touch_ctl_select">Seleziona</string>
+    <string name="touch_ctl_start">Avvia</string>
+    <string name="touch_ctl_swipe">Scorrimento a un pulsante</string>
+    <string name="touch_ctl_menu">Pulsante Menu</string>
+
+    <!-- The real mapping the DirectInput shim implements. -->
+    <string-array name="controls_guide">
+        <item>A / Croce &#8212; top spin (colpo piatto se tenuto con lo stick centrato)</item>
+        <item>B / Cerchio &#8212; slice</item>
+        <item>X / Quadrato &#8212; lob</item>
+        <item>Y / Triangolo &#8212; smorzata</item>
+        <item>Stick sinistro &#8212; movimento; lo stick pilota anche la croce direzionale, così i menu si navigano</item>
+        <item>Stick destro &#8212; colpo di abilità</item>
+        <item>LB / RB &#8212; modificatore dei colpi avanzati</item>
+        <item>Avvia &#8212; pausa / aprire il menu principale del gioco</item>
+        <item>Indietro / Seleziona &#8212; il menu rapido del port (comandi a schermo, guida, impostazioni)</item>
+        <item>Guida &#8212; il menu rapido del port, sui pad che lo segnalano</item>
+    </string-array>
 </resources>

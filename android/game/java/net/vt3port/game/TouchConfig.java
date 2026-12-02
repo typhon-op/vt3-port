@@ -31,12 +31,47 @@ final class TouchConfig {
     static final int VERSION = 1;
 
     static final String[] LAYOUT_IDS = { "standard", "compact", "swipe", "custom1", "custom2" };
-    static final String[] LAYOUT_NAMES = { "Standard", "Compact", "Swipe", "Custom 1", "Custom 2" };
     static final String[] PROFILE_IDS = { "default", "classic", "floating", "dynamic", "custom1", "custom2" };
-    static final String[] PROFILE_NAMES = { "Default", "Classic", "Floating", "Dynamic", "Custom 1", "Custom 2" };
     static final String[] CTL_IDS = { "stick", "a", "b", "x", "y", "lb", "rb", "select", "start", "swipe", "menu" };
-    static final String[] CTL_NAMES = { "Left stick", "A", "B", "X", "Y", "LB", "RB", "Select", "Start", "One-Button Swipe", "Menu button" };
     static final String[] DIRS = { "up", "down", "left", "right" };
+
+    /* The names follow the ids one for one, so a name can never be shown for another stored value. */
+    static String[] layoutNames(Context c) {
+        return new String[] {
+                c.getString(R.string.touch_layout_standard),
+                c.getString(R.string.touch_layout_compact),
+                c.getString(R.string.touch_layout_swipe),
+                c.getString(R.string.touch_layout_custom1),
+                c.getString(R.string.touch_layout_custom2)
+        };
+    }
+
+    static String[] profileNames(Context c) {
+        return new String[] {
+                c.getString(R.string.touch_profile_default),
+                c.getString(R.string.touch_profile_classic),
+                c.getString(R.string.touch_profile_floating),
+                c.getString(R.string.touch_profile_dynamic),
+                c.getString(R.string.touch_profile_custom1),
+                c.getString(R.string.touch_profile_custom2)
+        };
+    }
+
+    static String[] ctlNames(Context c) {
+        return new String[] {
+                c.getString(R.string.touch_ctl_stick),
+                c.getString(R.string.touch_ctl_a),
+                c.getString(R.string.touch_ctl_b),
+                c.getString(R.string.touch_ctl_x),
+                c.getString(R.string.touch_ctl_y),
+                c.getString(R.string.touch_ctl_lb),
+                c.getString(R.string.touch_ctl_rb),
+                c.getString(R.string.touch_ctl_select),
+                c.getString(R.string.touch_ctl_start),
+                c.getString(R.string.touch_ctl_swipe),
+                c.getString(R.string.touch_ctl_menu)
+        };
+    }
 
     final LinkedHashMap<String, String> v = new LinkedHashMap<>();
     /** Set when the file on disk was written by a newer app: editing is refused, not overwritten. */
@@ -125,10 +160,10 @@ final class TouchConfig {
                 t.v.put(s.substring(0, eq).trim(), s.substring(eq + 1).trim());
             }
             int ver = t.i("version", 0);
-            if (ver > VERSION) t.problem = "touch.cfg was written by a newer version of the app";
+            if (ver > VERSION) t.problem = c.getString(R.string.touch_edit_problem_newer);
         } catch (IOException | RuntimeException e) {
             DiagLog.w("touch", "could not read touch.cfg: " + e.getMessage());
-            t.problem = "touch.cfg could not be read; the shipped layout is in use";
+            t.problem = c.getString(R.string.touch_edit_problem_unreadable);
         }
         return t;
     }
