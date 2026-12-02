@@ -60,7 +60,8 @@ corner (the game keeps its own viewport at the old size). So the shim:
 
 1. at `vt3shim_init()` time brings up the platform window (`d3d9_gpu_prepare()`), reads the
    **drawable** size, and picks a frame at the drawable's aspect with height capped at 1080 px
-   (`VT3_WIDE_MAX_H`; a 1440p phone panel is ~4x the pixels for no visible gain at arm's length);
+   (`VT3_FRAME_MAX_H` in `runtime/include/vt3/vt3_frame.h`; a 1440p phone panel is ~1.8x the
+   pixels for no visible gain at arm's length);
 2. merges `DX/RES/WIDTH`, `DX/RES/HEIGHT` and `WIDESCREEN = 1` into `<game_root>/vt3.ini`,
    keeping every other key the player put there;
 3. patches the camera aspect constant to that frame's aspect;
@@ -75,7 +76,7 @@ the same widescreen frame — everything agrees.
 | Variable | Effect |
 |---|---|
 | `VT3_NO_WIDESCREEN` | disable all of the above (game keeps its own resolution/aspect) |
-| `VT3_RENDER_HEIGHT` | override the 1080 px frame-height cap |
+| `VT3_RENDER_HEIGHT` | pin the frame height instead of the 1080 px default cap |
 
 ## Resizing
 
