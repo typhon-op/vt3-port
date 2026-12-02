@@ -55,6 +55,10 @@ build lifecycle      tools/touchtest/LifecycleHostTest.c runtime/src/core/guest.
                      runtime/src/core/log.c --
 build audio          tools/audiotest/AudioHostTest.c runtime/src/audio/mix_core.c \
                      runtime/src/audio/ringbuf.c -- -lm -lpthread
+build streamaudio    tools/audiotest/StreamLifecycleHostTest.c \
+                     tools/audiotest/aaudio_stub.c runtime/src/audio/audio_android.c \
+                     runtime/src/audio/ringbuf.c runtime/src/core/diag.c runtime/src/core/log.c \
+                     -- -Itools/audiotest/aaudio_stub -lm -lpthread
 build streamsim      tools/audiotest/StreamSim.c runtime/src/audio/mix_core.c -- -lm
 
 printf '\nhost tests (%s)\n' "$cc"

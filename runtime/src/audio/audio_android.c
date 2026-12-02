@@ -35,9 +35,14 @@ struct vt3_audio {
     _Atomic uint32_t underruns;   /* a callback got a partial buffer */
     _Atomic uint32_t starved;     /* a callback got nothing at all while playback was on */
     _Atomic uint64_t played;
-    _Atomic int lost;             /* set by the error callback: the device dropped the stream */
+    /* The generation of the stream the device last dropped. An error callback records it without
+     * taking a lock or touching this object, so a callback that outlives its stream is harmless. */
     _Atomic uint32_t reopen_failures;
     _Atomic uint64_t retry_at_ns; /* a reopen is not attempted before this */
+    /* Bumped for every stream this object opens. AAudio may still run a callback that was in
+     * flight when its stream was closed, and that callback must not treat itself as belonging to
+     * the replacement stream (or to the audio object after close). */
+    _Atomic uint32_t stream_gen;
     /* Stream transitions (open, pause, resume, reopen, close) are serialised by this lock: the
      * reopen watchdog below runs on its own thread instead of on the platform thread. */
     pthread_mutex_t api_mu;
@@ -53,9 +58,29 @@ static vt3_audio *g_open;        /* the one open output, for the platform pump's
  * a close freed the object and then lock a destroyed mutex. Lock order is g_open_mu, then api_mu, in
  * every path that takes both. */
 static pthread_mutex_t g_open_mu = PTHREAD_MUTEX_INITIALIZER;
+/* The stream generation last handed out. Callbacks receive the generation as their user pointer
+ * (an integer, never dereferenced), so an old callback is harmless after its stream and even the
+ * audio object are gone. */
+static _Atomic uint32_t g_stream_gen;
+/* The generation the device last dropped. It is written by the error callback with no lock (that
+ * callback may run after its stream and even the audio object are gone), and compared with the
+ * current generation: an old error cannot mark a replacement stream lost. */
+static _Atomic uint32_t g_lost_gen;
 /* What the platform last asked for. Remembered even while there is no output, because an output
  * opened during a background stretch must not start playing behind another app. */
 static _Atomic int g_platform_paused;
+
+/* 1 when the device dropped a's current stream. The callback and the mixer read this without
+ * api_mu; the compare is what makes an old generation harmless. */
+static int lost_for(const vt3_audio *a)
+{
+    return a && atomic_load(&g_lost_gen) == atomic_load(&a->stream_gen);
+}
+
+static void mark_lost(const vt3_audio *a)
+{
+    if (a) atomic_store(&g_lost_gen, atomic_load(&a->stream_gen));
+}
 
 static uint64_t now_ns(void)
 {
@@ -68,30 +93,68 @@ static aaudio_data_callback_result_t data_callback(AAudioStream *stream, void *u
                                                    int32_t num_frames)
 {
     (void)stream;
-    vt3_audio *a = user;
-    size_t want = (size_t)num_frames * a->frame_bytes;
+    /* A callback that is still in flight after close must not touch the freed audio object. It
+     * gets the current one only if the generation matches, and it never blocks: close holds
+     * g_open_mu while AAudioStream_close() waits for this callback. */
+    uintptr_t token = (uintptr_t)user;
+    uint32_t gen = (uint32_t)(token >> 1);
+    /* The frame size comes from the token, not from the object: a callback that is still in
+     * flight after close must not read freed memory. Bit 0 says stereo. */
+    size_t cb_frame = (token & 1u) ? 4u : 2u;
+    size_t want = (size_t)num_frames * cb_frame;
     size_t got = 0;
-    if (atomic_load(&a->playing)) {
-        got = vt3_rb_read(a->rb, audio, want);
+    int locked = pthread_mutex_trylock(&g_open_mu) == 0;
+    vt3_audio *a = locked ? g_open : NULL;
+    int current = a && atomic_load(&a->stream_gen) == gen && atomic_load(&a->have_stream);
+    if (current) {
+        want = (size_t)num_frames * a->frame_bytes;
+        if (atomic_load(&a->playing)) {
+            got = vt3_rb_read(a->rb, audio, want);
         /* Only a partial read counts as an underrun: the writer fell behind mid-stream. A
          * callback that got nothing at all is a starved sink (the mixer is not filling the
          * ring: paused, or waiting on the writer) and is counted separately, because the two
          * mean different things when the audio sounds wrong. An empty ring at startup, or
          * after the sound ends, reads the same way and is counted too. */
-        if (got > 0 && got < want) atomic_fetch_add(&a->underruns, 1);
-        else if (got == 0 && want) atomic_fetch_add(&a->starved, 1);
-        atomic_fetch_add(&a->played, got);
+            if (got > 0 && got < want) atomic_fetch_add(&a->underruns, 1);
+            else if (got == 0 && want) atomic_fetch_add(&a->starved, 1);
+            atomic_fetch_add(&a->played, got);
+        }
     }
+    if (locked) pthread_mutex_unlock(&g_open_mu);
     if (got < want) memset((uint8_t *)audio + got, 0, want - got);
     return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
 
-/* Runs on an AAudio thread, where the stream must not be closed: the platform pump reopens it. */
+/* Runs on an AAudio thread, where the stream must not be closed: the platform pump reopens it.
+ * The callback may outlive AAudioStream_close() (a routing change is delivered on a binder
+ * thread), so it only publishes the generation its stream was opened with. No lock and no object
+ * access means the error is never dropped and an old generation cannot affect the new stream. */
 static void error_callback(AAudioStream *stream, void *user, aaudio_result_t error)
 {
     (void)stream;
     (void)error;
-    atomic_store(&((vt3_audio *)user)->lost, 1);
+    atomic_store(&g_lost_gen, (uint32_t)((uintptr_t)user >> 1));
+}
+
+/* Stops a stream and waits briefly for it to leave the running state before closing it. AAudio
+ * close waits for a data callback, but a callback already in flight may return after close and
+ * crash into the objects it used; the generation token in the callbacks rejects it, and the stop
+ * keeps the window short. A stream that refuses to stop is still closed, which is not worse than
+ * the previous immediate stop-and-close. */
+static void stop_and_close_stream(AAudioStream *s)
+{
+    if (!s) return;
+    AAudioStream_requestStop(s);
+    aaudio_stream_state_t state = AAudioStream_getState(s);
+    for (int i = 0; i < 20; i++) {              /* at most 100 ms */
+        if (state == AAUDIO_STREAM_STATE_STOPPED || state == AAUDIO_STREAM_STATE_CLOSED ||
+            state == AAUDIO_STREAM_STATE_CLOSING)
+            break;
+        aaudio_stream_state_t next = state;
+        if (AAudioStream_waitForStateChange(s, state, &next, 5000000) != AAUDIO_OK) break;
+        state = next;
+    }
+    AAudioStream_close(s);
 }
 
 /* Opens and starts a->stream on the default device. Returns 0 on success. */
@@ -100,6 +163,9 @@ static int open_stream(vt3_audio *a)
     vt3_audio_format fmt = a->fmt;
     AAudioStreamBuilder *b = NULL;
     a->stream = NULL;
+    uint32_t gen = atomic_fetch_add(&g_stream_gen, 1) + 1;
+    if (!gen) gen = atomic_fetch_add(&g_stream_gen, 1) + 1;
+    atomic_store(&a->stream_gen, gen);
     if (AAudio_createStreamBuilder(&b) != AAUDIO_OK) {
         VT3_CERROR("audio", (int)AAUDIO_ERROR_INTERNAL, "AAudio_createStreamBuilder failed");
         vt3_diag_counter("audio_open_failures", 1);
@@ -118,8 +184,12 @@ static int open_stream(vt3_audio *a)
     int32_t capacity = (int32_t)(fmt.sample_rate / 50);
     if (capacity < 256) capacity = 256;
     AAudioStreamBuilder_setBufferCapacityInFrames(b, capacity);
-    AAudioStreamBuilder_setDataCallback(b, data_callback, a);
-    AAudioStreamBuilder_setErrorCallback(b, error_callback, a);
+    /* The user pointer is the stream generation, not the audio object: a callback that runs
+     * after its stream was closed must not dereference an object that may be gone. */
+    uintptr_t token = ((uintptr_t)atomic_load(&a->stream_gen) << 1) |
+                      (fmt.channels == 2 ? 1u : 0u);
+    AAudioStreamBuilder_setDataCallback(b, data_callback, (void *)token);
+    AAudioStreamBuilder_setErrorCallback(b, error_callback, (void *)token);
     aaudio_result_t rc = AAudioStreamBuilder_openStream(b, &a->stream);
     AAudioStreamBuilder_delete(b);
     if (rc != AAUDIO_OK || !a->stream) {
@@ -149,7 +219,7 @@ static int open_stream(vt3_audio *a)
               "buffer %d frames (%.1f ms), performance mode %d",
               fmt.sample_rate, fmt.channels, vt3_rb_capacity(a->rb),
               (unsigned)(vt3_rb_capacity(a->rb) * 1000u /
-                         ((size_t)fmt.sample_rate * a->frame_bytes ?
+                         ((size_t)fmt.sample_rate * a->frame_bytes != 0 ?
                           (size_t)fmt.sample_rate * a->frame_bytes : 1u)),
               AAudioStream_getFramesPerBurst(a->stream),
               AAudioStream_getBufferSizeInFrames(a->stream),
@@ -164,18 +234,16 @@ static int open_stream(vt3_audio *a)
 static void reopen_locked(vt3_audio *a)
 {
     if (atomic_load(&a->paused)) return;          /* no output wanted while backgrounded */
-    if (a->stream && !atomic_load(&a->lost)) return;
+    if (a->stream && !lost_for(a)) return;
     uint64_t now = now_ns();
     if (now < atomic_load(&a->retry_at_ns)) return;
 
     uint32_t fails = atomic_load(&a->reopen_failures);
     VT3_CWARN("audio", "reopening the output (attempt %u)", fails + 1);
     vt3_diag_counter("audio_reopen_attempts", 1);
-    atomic_store(&a->lost, 0);
     if (a->stream) {
-        atomic_store(&a->have_stream, 0);
-        AAudioStream_requestStop(a->stream);
-        AAudioStream_close(a->stream);
+        atomic_store(&a->have_stream, 0);   /* the mixer stops before the ring is touched */
+        stop_and_close_stream(a->stream);
         a->stream = NULL;
     }
     size_t stale = vt3_rb_used(a->rb);
@@ -184,7 +252,7 @@ static void reopen_locked(vt3_audio *a)
     if (open_stream(a) != 0) {
         fails++;
         atomic_store(&a->reopen_failures, fails);
-        atomic_store(&a->lost, 1);                /* not final: keep trying */
+        mark_lost(a);                          /* not final: keep trying */
         uint32_t ms = fails < 4 ? 250u : 1000u;   /* back off once it keeps failing */
         atomic_store(&a->retry_at_ns, now + (uint64_t)ms * 1000000u);
         VT3_CWARN("audio", "reopen failed (%u so far); retrying in %u ms", fails, ms);
@@ -206,9 +274,11 @@ static void *watchdog_main(void *arg)
 {
     vt3_audio *a = arg;
     for (;;) {
+        pthread_mutex_lock(&g_open_mu);                /* not while a close frees the object */
         pthread_mutex_lock(&a->api_mu);
         if (a->stopping) {
             pthread_mutex_unlock(&a->api_mu);
+            pthread_mutex_unlock(&g_open_mu);
             break;
         }
         reopen_locked(a);                          /* immediate when the state changed */
@@ -221,6 +291,7 @@ static void *watchdog_main(void *arg)
         }
         pthread_cond_timedwait(&a->wake_cv, &a->api_mu, &ts);
         pthread_mutex_unlock(&a->api_mu);
+        pthread_mutex_unlock(&g_open_mu);
     }
     return NULL;
 }
@@ -259,19 +330,21 @@ int vt3_audio_open(vt3_audio **out, vt3_audio_format fmt, size_t buffer_bytes)
         free(a);
         return -1;
     }
+    /* Published before the stream starts, so a data callback that begins as soon as
+     * requestStart is accepted can find its output. */
+    pthread_mutex_lock(&g_open_mu);
+    g_open = a;
+    pthread_mutex_unlock(&g_open_mu);
     if (open_stream(a) != 0) {
         /* The output can be busy or not up yet at a cold start (another app holding it, or the
          * device still settling). Keep the object and let the watchdog retry: failing the open
          * here would leave the game silent for the whole session. While there is no stream the
          * mixer drops audio and keeps its timeline on the wall clock. */
         VT3_CWARN("audio", "no output yet; the watchdog will retry");
-        atomic_store(&a->lost, 1);
+        mark_lost(a);
         atomic_store(&a->retry_at_ns, now_ns() + 250000000u);
     }
     start_watchdog(a);              /* one thread for the retry, open or not */
-    pthread_mutex_lock(&g_open_mu);
-    g_open = a;
-    pthread_mutex_unlock(&g_open_mu);
     vt3_diag_bind_audio(a);
     *out = a;
     return 0;
@@ -293,6 +366,13 @@ void vt3_audio_pause(int paused)
             /* Nothing to pause. Resuming is a good moment to retry an output that never opened. */
             atomic_store(&a->paused, want);
             if (!paused) atomic_store(&a->retry_at_ns, 0);
+        } else if (!paused && lost_for(a)) {
+            /* A resume cannot start a stream the device dropped. Mark it not paused so the
+             * watchdog is allowed to reopen it; leaving it paused made the watchdog skip the
+             * retry for ever (a permanent silence after returning to the game). */
+            atomic_store(&a->paused, 0);
+            atomic_store(&a->retry_at_ns, 0);
+            VT3_CWARN("audio", "resuming a lost output; the watchdog will reopen it");
         } else {
             aaudio_result_t rc = paused ? AAudioStream_requestPause(a->stream)
                                         : AAudioStream_requestStart(a->stream);
@@ -301,8 +381,13 @@ void vt3_audio_pause(int paused)
                           AAudio_convertResultToText(rc));
                 /* A resume the stream refuses means it is no longer in a state we can use (the
                  * device dropped it): the watchdog reopens it rather than the game staying
-                 * silent. */
-                if (!paused) atomic_store(&a->lost, 1);
+                 * silent. A pause that fails still means no sound is wanted, so the watchdog
+                 * must not reopen it behind another app. */
+                atomic_store(&a->paused, want);
+                if (!paused) {
+                    mark_lost(a);
+                    atomic_store(&a->retry_at_ns, 0);
+                }
             } else {
                 atomic_store(&a->paused, want);
                 VT3_CINFO("audio", "output %s", paused ? "paused" : "resumed");
@@ -320,7 +405,7 @@ int vt3_audio_streaming(const vt3_audio *a)
 {
     /* The stream pointer itself is not read here: it is set and cleared on the platform thread,
      * while this is called from the mixer thread. */
-    return a && atomic_load(&a->have_stream) && !atomic_load(&a->lost);
+    return a && atomic_load(&a->have_stream) && !lost_for(a);
 }
 
 int vt3_audio_is_paused(const vt3_audio *a)
@@ -337,7 +422,7 @@ void vt3_audio_recover(void)
 {
     pthread_mutex_lock(&g_open_mu);
     vt3_audio *a = g_open;
-    if (a && atomic_load(&a->lost)) {
+    if (a && lost_for(a)) {
         pthread_mutex_lock(&a->api_mu);
         reopen_locked(a);
         pthread_mutex_unlock(&a->api_mu);
@@ -373,17 +458,21 @@ int vt3_audio_info_get(const vt3_audio *a, vt3_audio_info *out)
 void vt3_audio_close(vt3_audio *a)
 {
     if (!a) return;
-    /* Held for the whole teardown, so a pause on the platform thread either finishes first or sees
-     * the cleared pointer: it must not lock api_mu on an object this is about to free. */
+    /* Clearing the pointer under g_open_mu makes a pause either finish first or see the cleared
+     * pointer. It is released before the join: the watchdog takes it, so holding it across the
+     * join would deadlock. A callback that already holds it finishes before the clear; one that
+     * starts later sees NULL. */
     pthread_mutex_lock(&g_open_mu);
     if (a == g_open) {
         g_open = NULL;
         vt3_diag_bind_audio(NULL);
     }
+    pthread_mutex_unlock(&g_open_mu);
     /* Stop the watchdog first, and wait for it: it may be inside a reopen, and it must not touch
-     * the stream or the ring once they are freed. */
-    a->stopping = 1;
+     * the stream or the ring once they are freed. stopping is written under api_mu, which is
+     * also where the watchdog reads it. */
     pthread_mutex_lock(&a->api_mu);
+    a->stopping = 1;
     pthread_cond_signal(&a->wake_cv);            /* wake a timed wait so the join is prompt */
     pthread_mutex_unlock(&a->api_mu);
     if (a->watchdog_on) {
@@ -393,8 +482,7 @@ void vt3_audio_close(vt3_audio *a)
     pthread_mutex_lock(&a->api_mu);
     if (a->stream) {
         atomic_store(&a->have_stream, 0);
-        AAudioStream_requestStop(a->stream);
-        AAudioStream_close(a->stream);
+        stop_and_close_stream(a->stream);
         a->stream = NULL;
     }
     pthread_mutex_unlock(&a->api_mu);
@@ -402,7 +490,6 @@ void vt3_audio_close(vt3_audio *a)
     pthread_cond_destroy(&a->wake_cv);
     pthread_mutex_destroy(&a->api_mu);
     free(a);
-    pthread_mutex_unlock(&g_open_mu);
 }
 
 size_t vt3_audio_write(vt3_audio *a, const void *pcm, size_t bytes)

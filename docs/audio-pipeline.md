@@ -31,8 +31,12 @@ and the API contract (`include/vt3/vt3_audio.h`); the desktop has no platform pa
 - **Mixer thread**: one per process, 4 ms tick. Takes `g_dev_mu` for the whole tick (the output
   object's lifetime) and `g_mu` around the snapshot and the commit only; the DSP pass runs with
   neither held, so a guest `Lock` waits for a few copies rather than a whole mix.
-- **AAudio callback thread**: only touches the ring (`vt3_rb_read`) and atomics. It never takes
-  a lock and never calls into the shim.
+- **AAudio callback thread**: takes `g_open_mu` with `trylock`, checks the stream generation its
+  callback token carries, then drains the ring (`vt3_rb_read`) and releases the lock. It never
+  blocks and never calls into the shim. A callback whose generation is old (or that runs after
+  close) writes silence and touches neither the new stream nor the ring. It does not access the
+  audio object's frame size; the callback token carries mono/stereo, so an old callback cannot
+  dereference a freed object.
 - **Platform thread** (also the guest thread, in the glue's command callback): pause, resume and
   the match-end shutdown.
 - **Reopen watchdog**: one thread per output, started by `vt3_audio_open` and joined by
@@ -45,8 +49,16 @@ and the API contract (`include/vt3/vt3_audio.h`); the desktop has no platform pa
 All stream transitions (open, pause, resume, reopen, close) take `api_mu`, because the watchdog
 can be inside a reopen while the platform thread pauses or closes. `vt3_audio_recover()` is now
 just an immediate poke at the same locked path for a running game. Lock order is always
-`g_dev_mu` then `g_mu`; `api_mu` is never taken with `g_mu` held and never takes either, so there
-is no cycle.
+`g_dev_mu` then `g_mu`, and `g_open_mu` before `api_mu`; `api_mu` is never taken with `g_mu`
+held and never takes either, so there is no cycle.
+
+A close clears `g_open` under `g_open_mu`, releases it, and only then joins the watchdog and
+closes the stream. Holding it across the join would deadlock with the watchdog, which takes it.
+Before closing, the stream gets `requestStop` and up to 100 ms to leave the running state. AAudio
+close waits for a data callback, but an error callback already in flight can still run after close
+returns; the generation token makes that callback harmless. A failed resume is never final: it
+clears the paused state and lets the watchdog reopen, instead of leaving the output permanently
+silent.
 
 ### The timeline, and why it follows the wall clock
 
@@ -162,7 +174,7 @@ the ring's capacity.
 
 ## What is verified, and where
 
-`tools/audiotest/AudioHostTest.c` (83 checks, no device, no game data) covers the parts that are
+`tools/audiotest/AudioHostTest.c` (84 checks, no device, no game data) covers the parts that are
 pure arithmetic: ring wraparound/occupancy/peak/reset, a threaded producer-consumer run over
 262144 words and thousands of wraps, the rate conversion (48 kHz bit-exact, 24/44.1 kHz
 interpolated, loop wrap, 8-bit, quad), the gate (fade-in, previous-lap playback at full level, the
@@ -178,13 +190,20 @@ the frames the gate spends below full, and fails if a starved writer costs the l
 harness that measured the stale-block gate: 13-30 % of the output silent and 1.5 dB of level gone;
 with the notch policy, 0 % holes and the clean-writer level to 0.04 dB.
 
+`tools/audiotest/StreamLifecycleHostTest.c` runs the real `audio_android.c` against a fake AAudio
+(`tools/audiotest/aaudio_stub.c`). It checks 200 repeated open/write/close sessions, pause and
+resume on a healthy stream, a resume after the device dropped the stream (and the ring reset that
+follows), an old generation's data and error callbacks after a reopen, and data/error callbacks
+delivered after close. It is the host check for the lifecycle; a device still has to confirm the
+same ordering against the real AAudio driver, its scheduling and route changes.
+
 `runtime/tests/selftest.c` keeps its checks on the same functions (it links `mix_core.c` through
 the shim); `vt3selftest_android` runs it on a device.
 
-The reopen watchdog cannot be host-checked: it is AAudio calls and a thread. What can be reasoned
-about is its shape — the thread is owned by the object, joined before the ring is freed, and every
-stream transition goes through one mutex — and what a device has to confirm is that a dropped
-stream comes back with the game stalled (see the checks below).
+The reopen watchdog's thread shape (owner, join and lock order) is checked in source; its policy is
+host-checked through the same fake AAudio in `StreamLifecycleHostTest.c` for recovery and callback
+generation. A device still has to confirm that a dropped stream comes back with the game stalled,
+with the real driver and its binder-thread callbacks (see the checks below).
 
 **Not verified anywhere here**: AAudio open/suspend/resume/reopen against a real device, the
 callback's actual burst size and scheduling, whether `setpriority(-16)` is granted (it is logged
