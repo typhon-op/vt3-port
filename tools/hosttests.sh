@@ -50,6 +50,7 @@ build touch-menu     tools/touchtest/TouchMenuHostTest.c runtime/src/ui/touch_me
 build quick-menu     tools/touchtest/MenuHostTest.c runtime/src/ui/menu_layout.c -- -lm
 build thermal        tools/touchtest/ThermalHostTest.c runtime/src/core/thermal.c --
 build frame          tools/touchtest/FrameTargetHostTest.c runtime/src/render/frame_target.c -- -lm
+build vkcaps         tools/vktest/VkCapsHostTest.c runtime/src/render/vk_caps.c --
 build lifecycle      tools/touchtest/LifecycleHostTest.c runtime/src/core/guest.c \
                      runtime/src/core/log.c --
 build audio          tools/audiotest/AudioHostTest.c runtime/src/audio/mix_core.c \

@@ -38,6 +38,7 @@
 #include "vt3/vt3_builtin.h"
 #include "vt3/vt3_diag.h"
 #include "vt3/vt3_log.h"
+#include "vt3/vt3_vk_caps.h"
 #include "vt3/vt3_platform.h"
 #include "vt3/vt3_renderer.h"
 
@@ -78,6 +79,7 @@
         if (r_ != VK_SUCCESS) {                                          \
             VT3_CERROR("vulkan", (int)r_, "%s failed (%d)", (what), (int)r_); \
             vt3_diag_vulkan_error();                                     \
+            vt3_diag_vk_failure((int)r_, (what));                        \
             return -1;                                                   \
         }                                                                \
     } while (0)
@@ -2369,10 +2371,44 @@ static VKAPI_ATTR VkBool32 VKAPI_CALL dbg_cb(VkDebugUtilsMessageSeverityFlagBits
 }
 #endif
 
+/* The loader's own API version. vkEnumerateInstanceVersion is a Vulkan 1.1 entry point, so a 1.0
+ * loader does not export it; resolve it through vkGetInstanceProcAddr instead of linking to it,
+ * and treat its absence as 1.0. This is the loader's version, not the driver's. */
+static uint32_t loader_api_version(void)
+{
+    uint32_t v = VK_API_VERSION_1_0;
+    PFN_vkEnumerateInstanceVersion fn =
+        (PFN_vkEnumerateInstanceVersion)vkGetInstanceProcAddr(VK_NULL_HANDLE, "vkEnumerateInstanceVersion");
+    if (fn) {
+        uint32_t got = 0;
+        if (fn(&got) == VK_SUCCESS) v = got;
+    }
+    return v;
+}
+
+/* Per-format image operations for a BC format. The feature flag alone says a driver supports the
+ * family; Vulkan still requires the individual format to be queried. */
+static void query_bc_format(VkFormat fmt, vt3_vk_format_features *out)
+{
+    VkFormatProperties fp;
+    memset(&fp, 0, sizeof fp);
+    vkGetPhysicalDeviceFormatProperties(g.phys, fmt, &fp);
+    VkFormatFeatureFlags f = fp.optimalTilingFeatures;
+    out->sampled = (f & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) != 0;
+    out->linear = (f & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0;
+    out->transfer_src = (f & VK_FORMAT_FEATURE_TRANSFER_SRC_BIT) != 0;
+    out->transfer_dst = (f & VK_FORMAT_FEATURE_TRANSFER_DST_BIT) != 0;
+}
+
 static int vk_init(int logical_w, int logical_h)
 {
     g.logical_w = logical_w;
     g.logical_h = logical_h;
+    uint32_t loader_api = loader_api_version();
+    vt3_vk_caps vk_caps;
+    vt3_vk_caps_report caps_report;
+    memset(&vk_caps, 0, sizeof vk_caps);
+    memset(&caps_report, 0, sizeof caps_report);
 #ifdef __ANDROID__
     g.window = vt3_platform_native_window();
     if (!g.window) {
@@ -2384,7 +2420,12 @@ static int vk_init(int logical_w, int logical_h)
 
     VkApplicationInfo app = { VK_STRUCTURE_TYPE_APPLICATION_INFO };
     app.pApplicationName = "vt3";
-    app.apiVersion = VK_API_VERSION_1_1;
+    /* Request 1.0: the renderer uses only core 1.0 calls and extensions (VK_KHR_swapchain and the
+     * Android surface), and its shaders are SPIR-V 1.0 from glslangValidator's default target, so
+     * a Vulkan 1.0 driver can create the instance. 1.1+ drivers accept a 1.0 application too. */
+    app.apiVersion = VK_API_VERSION_1_0;
+    VT3_CINFO("vulkan", "loader API %u.%u.%u; requesting Vulkan 1.0", (loader_api >> 22) & 0x7f,
+              (loader_api >> 12) & 0x3ff, loader_api & 0xfff);
 #ifdef __ANDROID__
     const char *iext[] = { VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_ANDROID_SURFACE_EXTENSION_NAME };
     uint32_t n_ext = 2;
@@ -2413,7 +2454,18 @@ static int vk_init(int logical_w, int logical_h)
     ici.pApplicationInfo = &app;
     ici.enabledExtensionCount = n_ext;
     ici.ppEnabledExtensionNames = iext;
-    VKT(vkCreateInstance(&ici, NULL, &g.inst), "vkCreateInstance");
+    /* Report the actual result and both versions when the loader/driver refuses the instance. A
+     * device is not claimed as supported here or anywhere before the renderer is fully up. */
+    VkResult inst_r = vkCreateInstance(&ici, NULL, &g.inst);
+    if (inst_r != VK_SUCCESS) {
+        VT3_CERROR("vulkan", (int)inst_r,
+                   "vkCreateInstance failed (%d): requested Vulkan 1.0, loader API %u.%u.%u",
+                   (int)inst_r, (loader_api >> 22) & 0x7f, (loader_api >> 12) & 0x3ff,
+                   loader_api & 0xfff);
+        vt3_diag_vulkan_error();
+        vt3_diag_vk_failure((int)inst_r, "vkCreateInstance (Vulkan 1.0)");
+        return -1;
+    }
 #ifdef __ANDROID__
     VkAndroidSurfaceCreateInfoKHR asci = { VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR };
     asci.window = g.window;
@@ -2502,9 +2554,15 @@ static int vk_init(int logical_w, int logical_h)
     memset(&enabled_features, 0, sizeof enabled_features);
     vkGetPhysicalDeviceFeatures(g.phys, &supported_features);
     g.aniso_enabled = supported_features.samplerAnisotropy == VK_TRUE;
-    VT3_INFO("vulkan: compressed textures: BC %d, ETC2 %d, ASTC LDR %d",
-             (int)supported_features.textureCompressionBC, (int)supported_features.textureCompressionETC2,
-             (int)supported_features.textureCompressionASTC_LDR);
+    /* Driver-reported features, then the per-format image operations. Both are needed: a driver can
+     * report textureCompressionBC while a particular format lacks a required operation. */
+    vk_caps.loader_api = loader_api;
+    vk_caps.feature_bc = supported_features.textureCompressionBC == VK_TRUE;
+    vk_caps.feature_etc2 = supported_features.textureCompressionETC2 == VK_TRUE;
+    vk_caps.feature_astc_ldr = supported_features.textureCompressionASTC_LDR == VK_TRUE;
+    query_bc_format(VK_FORMAT_BC1_RGBA_UNORM_BLOCK, &vk_caps.bc[VT3_VK_BC1]);
+    query_bc_format(VK_FORMAT_BC2_UNORM_BLOCK, &vk_caps.bc[VT3_VK_BC2]);
+    query_bc_format(VK_FORMAT_BC3_UNORM_BLOCK, &vk_caps.bc[VT3_VK_BC3]);
     enabled_features.samplerAnisotropy = g.aniso_enabled ? VK_TRUE : VK_FALSE;
     dci.pEnabledFeatures = &enabled_features;
     VKT(vkCreateDevice(g.phys, &dci, NULL, &g.dev), "vkCreateDevice");
@@ -2539,28 +2597,19 @@ static int vk_init(int logical_w, int logical_h)
                   (unsigned long long)lim.minUniformBufferOffsetAlignment);
         return -1;
     }
-    VT3_CINFO("vulkan", "%s, API %u.%u", props.deviceName, VK_VERSION_MAJOR(props.apiVersion),
-              VK_VERSION_MINOR(props.apiVersion));
-    /* What the diagnostic report shows under graphics: the adapter, the API and the instance
-     * extensions this build of the renderer was given. */
-    {
-        static char ext_list[512];
-        if (!ext_list[0]) {
-            uint32_t n = 0;
-            vkEnumerateInstanceExtensionProperties(NULL, &n, NULL);
-            VkExtensionProperties *all = n ? calloc(n, sizeof *all) : NULL;
-            if (all) {
-                if (vkEnumerateInstanceExtensionProperties(NULL, &n, all) == VK_SUCCESS) {
-                    size_t used = 0;
-                    for (uint32_t i = 0; i < n && used + 40 < sizeof ext_list; i++)
-                        used += (size_t)snprintf(ext_list + used, sizeof ext_list - used, "%s%s",
-                                                 used ? "," : "", all[i].extensionName);
-                }
-                free(all);
-            }
-        }
-        vt3_diag_gpu(props.vendorID, props.deviceName, props.apiVersion, ext_list);
-    }
+    VT3_CINFO("vulkan", "%s, API %u.%u.%u", props.deviceName, VK_VERSION_MAJOR(props.apiVersion),
+              VK_VERSION_MINOR(props.apiVersion), VK_VERSION_PATCH(props.apiVersion));
+    vk_caps.driver_api = props.apiVersion;
+    vt3_vk_caps_evaluate(&vk_caps, 0 /* no native compressed upload in this build */, &caps_report);
+    VT3_CINFO("vulkan", "API loader %u.%u.%u, driver %u.%u.%u, requested 1.0",
+              VK_VERSION_MAJOR(loader_api), VK_VERSION_MINOR(loader_api), VK_VERSION_PATCH(loader_api),
+              VK_VERSION_MAJOR(props.apiVersion), VK_VERSION_MINOR(props.apiVersion),
+              VK_VERSION_PATCH(props.apiVersion));
+    VT3_CINFO("vulkan", "driver features: %s", caps_report.features);
+    VT3_CINFO("vulkan", "BC formats: %s", caps_report.formats);
+    VT3_CINFO("vulkan", "texture path: %s (%s)", caps_report.path, caps_report.detail);
+    if (!caps_report.native_bc)
+        VT3_INFO("vulkan: native BC unavailable, CPU BC1/BC2/BC3 decoding is the active path");
     vt3_diag_render_size(g.logical_w, g.logical_h);
     if (stats_enabled() && qf[found].timestampValidBits && props.limits.timestampPeriod > 0.0f) {
         VkQueryPoolCreateInfo qci2 = { VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO };
@@ -2695,6 +2744,28 @@ static int vk_init(int logical_w, int logical_h)
     if (g.tl_fs == VK_NULL_HANDLE) {
         VT3_ERROR("vulkan: %s", err);
         return -1;
+    }
+    /* Only now, with every device object created, is the GPU published to diagnostics. A failure
+     * above leaves gpu_name unset and the report says the renderer did not initialise. */
+    {
+        static char ext_list[512];
+        if (!ext_list[0]) {
+            uint32_t n = 0;
+            vkEnumerateInstanceExtensionProperties(NULL, &n, NULL);
+            VkExtensionProperties *all = n ? calloc(n, sizeof *all) : NULL;
+            if (all) {
+                if (vkEnumerateInstanceExtensionProperties(NULL, &n, all) == VK_SUCCESS) {
+                    size_t used = 0;
+                    for (uint32_t i = 0; i < n && used + 40 < sizeof ext_list; i++)
+                        used += (size_t)snprintf(ext_list + used, sizeof ext_list - used, "%s%s",
+                                                 used ? "," : "", all[i].extensionName);
+                }
+                free(all);
+            }
+        }
+        vt3_diag_gpu(props.vendorID, props.deviceName, props.apiVersion, ext_list);
+        vt3_diag_vk(loader_api, VK_API_VERSION_1_0, props.apiVersion, caps_report.features,
+                    caps_report.formats, caps_report.path, caps_report.detail);
     }
     VT3_INFO("vulkan: renderer ready, logical %dx%d", logical_w, logical_h);
     return 0;
@@ -2985,7 +3056,7 @@ int vt3_vk_probe(void)
 {
     const char *ext[] = { VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME };
     VkApplicationInfo app = { VK_STRUCTURE_TYPE_APPLICATION_INFO };
-    app.apiVersion = VK_API_VERSION_1_1;
+    app.apiVersion = VK_API_VERSION_1_0;
     VkInstanceCreateInfo ci = { VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO };
     ci.flags = VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
     ci.pApplicationInfo = &app;
@@ -3001,7 +3072,7 @@ int vt3_vk_probe(void)
 #endif
 
 const vt3_gfx_ops vt3_gfx_vk = {
-    .name = "Vulkan 1.1",
+    .name = "Vulkan 1.0",
     .init = vk_init,
     .shutdown = vk_shutdown,
     .tex_create = vk_tex_create,

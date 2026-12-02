@@ -157,7 +157,16 @@ final class DiagInfo {
     private static void fillGraphics(Context c, File root, DiagData d, Map<String, String> m) {
         d.graphics.put("GPU vendor", value(m.get("gpu_vendor"), "unavailable"));
         d.graphics.put("GPU renderer", value(m.get("gpu_name"), "unavailable"));
+        /* Three different facts, kept apart: what the GPU is, what the driver reports, and what
+         * the runtime actually selected. "Vulkan version" stays the driver's actual version. */
         d.graphics.put("Vulkan version", value(m.get("gpu_api"), "unavailable"));
+        d.graphics.put("Vulkan API requested", value(m.get("gpu_api_requested"), "unavailable"));
+        d.graphics.put("Vulkan API (loader)", value(m.get("gpu_api_loader"), "unavailable"));
+        d.graphics.put("Compressed-texture features (driver)", value(m.get("gpu_features"), "unavailable"));
+        d.graphics.put("BC1/BC2/BC3 format support (driver)", value(m.get("gpu_formats"), "unavailable"));
+        d.graphics.put("Texture path (runtime)", value(m.get("gpu_tex_path"), "unavailable"));
+        d.graphics.put("Texture path detail", value(m.get("gpu_tex_detail"), "unavailable"));
+        d.graphics.put("Last Vulkan failure", value(m.get("gpu_last_error"), "none"));
         d.graphics.put("Vulkan extensions", value(m.get("gpu_extensions"), "unavailable"));
         d.graphics.put("Graphics preset", value(GraphicsProfile.read(root, "preset", "auto"), "auto"));
         d.graphics.put("Frame cap", value(GraphicsProfile.read(root, "fps_cap", "unset"), "unset"));
@@ -178,7 +187,8 @@ final class DiagInfo {
         d.graphics.put("Frame time max", value(m.get("frame_max_ms"), "unavailable") + " ms");
         d.graphics.put("Frames presented", value(m.get("frames"), "unavailable"));
         d.graphics.put("Vulkan errors", value(m.get("vulkan_errors"), "0"));
-        d.graphics.put("Vulkan init failures", m.containsKey("gpu_name")
+        boolean gpuUp = m.containsKey("gpu_api") && !"unavailable".equals(m.get("gpu_api"));
+        d.graphics.put("Vulkan init failures", gpuUp
                 ? (Integer.parseInt(m.getOrDefault("vulkan_errors", "0")) > 0
                         ? m.get("vulkan_errors") + " Vulkan call(s) failed (see error history)"
                         : "none")

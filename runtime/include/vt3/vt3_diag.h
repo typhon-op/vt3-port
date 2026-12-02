@@ -32,6 +32,13 @@ void vt3_diag_frame(uint64_t dt_ns);
 void vt3_diag_render_size(int w, int h);
 void vt3_diag_window_size(int w, int h);
 void vt3_diag_gpu(uint32_t vendor_id, const char *name, uint32_t api_version, const char *extensions);
+/* GPU hardware identity (vendor/name) and the actual driver API version are set by vt3_diag_gpu.
+ * vt3_diag_vk adds the loader version, the requested instance version, the driver-reported
+ * compressed-texture features and per-format support, and the texture path the runtime selected. */
+void vt3_diag_vk(uint32_t loader_api, uint32_t requested_api, uint32_t driver_api,
+                 const char *features, const char *formats, const char *path, const char *detail);
+/* The actual VkResult and stage of the last failed Vulkan call, for a failed initialisation. */
+void vt3_diag_vk_failure(int result, const char *what);
 void vt3_diag_vulkan_error(void);
 
 /* Named event: increments count_<name> and becomes lifecycle_last. */

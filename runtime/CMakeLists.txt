@@ -54,6 +54,7 @@ set(VT3_CORE_COMMON
     src/render/letterbox.c
     src/render/frame_target.c
     src/render/sm2_glsl.c
+    src/render/vk_caps.c
     src/render/renderer.c
     src/render/builtin_glsl.c
     src/audio/ringbuf.c

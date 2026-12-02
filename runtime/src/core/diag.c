@@ -38,6 +38,13 @@ static struct {
     _Atomic int render_w, render_h, window_w, window_h;
     _Atomic int gpu_vendor;
     _Atomic unsigned gpu_api;
+    _Atomic unsigned gpu_api_loader;
+    _Atomic unsigned gpu_api_requested;
+    char gpu_features[160];
+    char gpu_formats[256];
+    char gpu_tex_path[24];
+    char gpu_tex_detail[360];
+    char gpu_last_error[192];
     _Atomic int vulkan_errors;
     _Atomic long long frames_at_tick;
     _Atomic unsigned last_event;
@@ -183,6 +190,30 @@ void vt3_diag_gpu(uint32_t vendor_id, const char *name, uint32_t api_version, co
     pthread_mutex_unlock(&g.state_mu);
 }
 
+void vt3_diag_vk(uint32_t loader_api, uint32_t requested_api, uint32_t driver_api,
+                 const char *features, const char *formats, const char *path, const char *detail)
+{
+    if (!atomic_load(&g.active)) return;
+    pthread_mutex_lock(&g.state_mu);
+    atomic_store(&g.gpu_api_loader, loader_api);
+    atomic_store(&g.gpu_api_requested, requested_api);
+    atomic_store(&g.gpu_api, driver_api);
+    snprintf(g.gpu_features, sizeof g.gpu_features, "%s", features ? features : "unavailable");
+    snprintf(g.gpu_formats, sizeof g.gpu_formats, "%s", formats ? formats : "unavailable");
+    snprintf(g.gpu_tex_path, sizeof g.gpu_tex_path, "%s", path ? path : "unavailable");
+    snprintf(g.gpu_tex_detail, sizeof g.gpu_tex_detail, "%s", detail ? detail : "unavailable");
+    pthread_mutex_unlock(&g.state_mu);
+}
+
+void vt3_diag_vk_failure(int result, const char *what)
+{
+    if (!atomic_load(&g.active)) return;
+    pthread_mutex_lock(&g.state_mu);
+    snprintf(g.gpu_last_error, sizeof g.gpu_last_error, "%s failed (VkResult %d)",
+             what ? what : "Vulkan call", result);
+    pthread_mutex_unlock(&g.state_mu);
+}
+
 void vt3_diag_vulkan_error(void)
 {
     atomic_fetch_add(&g.vulkan_errors, 1);
@@ -261,6 +292,15 @@ static const char *vendor_name(int id)
     }
 }
 
+/* A version of 0 means the renderer has not published one: print unavailable, never "0.0.0". */
+static void write_api(FILE *f, const char *key, unsigned v)
+{
+    if (v)
+        fprintf(f, "%s=%u.%u.%u\n", key, (v >> 22) & 0x7fu, (v >> 12) & 0x3ffu, v & 0xfffu);
+    else
+        fprintf(f, "%s=unavailable\n", key);
+}
+
 static void write_snapshot(long long now)
 {
     if (!g.dir[0]) return;
@@ -295,8 +335,14 @@ static void write_snapshot(long long now)
     fprintf(f, "gpu_vendor=%s (0x%04x)\n", vendor_name(atomic_load(&g.gpu_vendor)),
             (unsigned)atomic_load(&g.gpu_vendor));
     fprintf(f, "gpu_name=%s\n", g.gpu_name);
-    fprintf(f, "gpu_api=%u.%u\n", (atomic_load(&g.gpu_api) >> 22) & 0x7f,
-            (atomic_load(&g.gpu_api) >> 12) & 0x3ff);
+    write_api(f, "gpu_api", atomic_load(&g.gpu_api));
+    write_api(f, "gpu_api_loader", atomic_load(&g.gpu_api_loader));
+    write_api(f, "gpu_api_requested", atomic_load(&g.gpu_api_requested));
+    fprintf(f, "gpu_features=%s\n", g.gpu_features);
+    fprintf(f, "gpu_formats=%s\n", g.gpu_formats);
+    fprintf(f, "gpu_tex_path=%s\n", g.gpu_tex_path);
+    fprintf(f, "gpu_tex_detail=%s\n", g.gpu_tex_detail);
+    fprintf(f, "gpu_last_error=%s\n", g.gpu_last_error[0] ? g.gpu_last_error : "none");
     fprintf(f, "gpu_extensions=%s\n", g.gpu_ext);
     for (int i = 0; i < g.ncounters; i++)
         fprintf(f, "count_%s=%lld\n", g.counters[i].name, atomic_load(&g.counters[i].value));
