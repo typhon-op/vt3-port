@@ -10,12 +10,12 @@
 #define PANEL_HEAD 66.0f
 #define PANEL_FOOT 34.0f
 
-/* The frame keeps this much clear around the plate. The fit has no lower bound: it shrinks the
- * plate until the margin fits, so a frame too short for the full-size plate gets a smaller plate
- * rather than one running off its edge. The smallest frame the port draws (480x270) still fits at
- * 0.66, so nothing in play reaches a floor -- only a frame forced smaller with --logical shrinks
- * further, and shrinking the plate with it is the right answer there too. */
+/* The frame keeps this much clear around the plate. Nothing shrinks past 40 %: below that the text
+ * would not be legible anyway, and a frame that small is a resolution setting, not a target. The
+ * floor is only a legibility guard -- the fit keeps the plate on the frame down to a 170 px logical
+ * height, which covers every frame the port renders (the smallest is 480x270). */
 #define PANEL_MARGIN 10.0f
+#define PANEL_FIT_MIN 0.40f
 
 static float clampf(float v, float lo, float hi)
 {
@@ -38,7 +38,7 @@ float vt3_menu_fit(float lw, float lh)
     float fw = (lw - 2.0f * PANEL_MARGIN) / base_w(lw);
     float fh = (lh - 2.0f * PANEL_MARGIN) / base_h();
     float fit = fw < fh ? fw : fh;
-    return clampf(fit, 0.0f, 1.0f);            /* no more than full size, never negative */
+    return clampf(fit, PANEL_FIT_MIN, 1.0f);
 }
 
 void vt3_menu_panel(float lw, float lh, float *x, float *y, float *w, float *h)
