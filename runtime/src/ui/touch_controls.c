@@ -23,7 +23,6 @@
 #include "vt3/vt3_touch.h"
 #include "vt3/vt3_touch_config.h"
 #include "vt3/vt3_touch_core.h"
-#include "vt3/vt3_touch_layout.h"
 #include "vt3/vt3_touch_menu_layout.h"
 
 #include <math.h>
@@ -46,9 +45,12 @@ typedef struct {
     float ax, ay;           /* floating stick: where this finger put the centre */
 } touch_ptr;
 
-/* One control's geometry for this frame, in logical pixels. The arithmetic lives in touch_layout.c
- * (vt3_touch_geom), shared with the editor's preview. */
-typedef vt3_touch_geom ctl_geom;
+/* One control's geometry for this frame, in logical pixels. */
+typedef struct {
+    float cx, cy;
+    float r;                /* radius: stick, buttons, swipe pad half-extent */
+    float w, h;             /* pills */
+} ctl_geom;
 
 static struct {
     int   inited;
@@ -374,7 +376,7 @@ static const vt3_touch_ctl_cfg *ctl_cfg(int ctl) { return vt3_touch_cfg_ctl(&g.c
  */
 static void menu_layout(void)
 {
-    float s = vt3_touch_scale((float)g.logical_h, g.user_scale);
+    float s = (float)g.logical_h / 1080.0f * g.user_scale;
     g.s = s;
 
     for (int i = 0; i < VT3_TC_COUNT; i++) {
@@ -410,17 +412,67 @@ static void layout(void)
     }
 
     float W = (float)g.logical_w, H = (float)g.logical_h;
-    float s = vt3_touch_scale(H, g.user_scale);
+    float s = H / 1080.0f * g.user_scale;
     g.s = s;
 
     for (int i = 0; i < VT3_TC_COUNT; i++) {
         const vt3_touch_ctl_cfg *c = ctl_cfg(i);
+        ctl_geom *q = &g.geo[i];
+        memset(q, 0, sizeof *q);
         g.present[i] = c && !c->removed && c->visible;
         g.opacity[i] = c ? c->opacity : 1.0f;
+        float size = c ? c->size : 1.0f;
+
         /* The built-in positions are the 0.3.0 formulas; a saved x/y overrides them. */
-        vt3_touch_match_geom(i, W, H, s, c ? c->size : 1.0f,
-                             c ? c->x : -1.0f, c ? c->y : -1.0f, &g.geo[i]);
-        if (i == VT3_TC_SWIPE) g.present[i] = g.present[i] && g.cfg.swipe_enabled;
+        switch (i) {
+        case VT3_TC_STICK:
+            q->r = 168.0f * s * size;
+            q->cx = c && c->x >= 0.0f ? c->x * W : 200.0f * s;
+            q->cy = c && c->y >= 0.0f ? c->y * H : H - 200.0f * s;
+            break;
+        case VT3_TC_A: case VT3_TC_B: case VT3_TC_X: case VT3_TC_Y: {
+            float d = 152.0f * s * size;
+            float acx = W - 275.0f * s, acy = H - 250.0f * s;
+            static const float ox[4] = { 0.0f, 1.0f, -1.0f, 0.0f };   /* A, B, X, Y */
+            static const float oy[4] = { 1.0f, 0.0f, 0.0f, -1.0f };
+            int k = i - VT3_TC_A;
+            q->r = 74.0f * s * size;
+            q->cx = c && c->x >= 0.0f ? c->x * W : acx + ox[k] * d;
+            q->cy = c && c->y >= 0.0f ? c->y * H : acy + oy[k] * d;
+            break;
+        }
+        case VT3_TC_LB: case VT3_TC_RB: {
+            q->w = 150.0f * s * size;
+            q->h = 62.0f * s * size;
+            float defx = i == VT3_TC_LB ? 40.0f * s + q->w * 0.5f : W - 40.0f * s - q->w * 0.5f;
+            q->cx = c && c->x >= 0.0f ? c->x * W : defx;
+            q->cy = c && c->y >= 0.0f ? c->y * H : 34.0f * s + q->h * 0.5f;
+            break;
+        }
+        case VT3_TC_SELECT: case VT3_TC_START: {
+            float px = 4.2f * s * size;
+            q->h = 66.0f * s * size;
+            q->w = (i == VT3_TC_SELECT ? 6.0f : 5.0f) * 8.0f * px + 48.0f * s * size;
+            float defx = W * 0.5f + (i == VT3_TC_SELECT ? -140.0f : 140.0f) * s;
+            q->cx = c && c->x >= 0.0f ? c->x * W : defx;
+            q->cy = c && c->y >= 0.0f ? c->y * H : H - 78.0f * s;
+            break;
+        }
+        case VT3_TC_MENU:
+            q->w = 130.0f * s * size;
+            q->h = 54.0f * s * size;
+            q->cx = c && c->x >= 0.0f ? c->x * W : W * 0.5f;
+            q->cy = c && c->y >= 0.0f ? c->y * H : 30.0f * s + q->h * 0.5f;
+            break;
+        case VT3_TC_SWIPE:
+            q->r = 110.0f * s * size;
+            q->cx = c && c->x >= 0.0f ? c->x * W : W * 0.5f;
+            q->cy = c && c->y >= 0.0f ? c->y * H : H * 0.42f;
+            g.present[i] = g.present[i] && g.cfg.swipe_enabled;
+            break;
+        default:
+            break;
+        }
     }
 }
 
@@ -856,7 +908,7 @@ static void draw_controls(void)
             emit_ring(q->cx, q->cy, q->r, th, stroke);
         }
         g.shadow = 0;
-        float kr = vt3_touch_knob_radius(q->r);
+        float kr = 70.0f * s * (q->r / (168.0f * s > 0.0f ? 168.0f * s : 1.0f));
         for (int pass = 0; pass < 2; pass++) {
             g.shadow = pass == 0;
             emit_disc(g.knob_x, g.knob_y, kr, rgba(255, 255, 255, sp ? 0.30f : 0.16f));
@@ -941,16 +993,10 @@ void vt3_touch_frame(int drawable_w, int drawable_h)
     vt3_gfx_view_rect(drawable_w, drawable_h, &g.dst);
     g.have_view = 1;
 
-    /* Mode first: a change releases whatever the old mode held, so nothing sticks. The way into a
-     * match waits for nothing: a frame the detector has confirmed as a rally is unambiguous, and the
-     * 140 ms dwell this used to add was the gap in which a match started with the menu's small
-     * d-pad where the full layout belongs. The way into a menu keeps the dwell, so one quiet frame
-     * in the middle of a rally cannot repaint the controls. The port's own pause menu is
-     * authoritative either way and switches at once. */
+    /* Mode first: a change releases whatever the old mode held, so nothing sticks. */
     int changed = 0;
     int before = g.mode.mode;
-    uint32_t to_dpad = vt3_menu_open() ? 0u : MENU_DWELL_MS;
-    int now_mode = vt3_mode_update_to(&g.mode, want_dpad(), now_ms(), to_dpad, 0u, &changed);
+    int now_mode = vt3_mode_update(&g.mode, want_dpad(), now_ms(), MENU_DWELL_MS, &changed);
     if (changed) {
         VT3_CINFO("touch", "stick mode %s -> %s", before == VT3_TOUCH_DPAD ? "d-pad" : "analog",
                   now_mode == VT3_TOUCH_DPAD ? "d-pad" : "analog");

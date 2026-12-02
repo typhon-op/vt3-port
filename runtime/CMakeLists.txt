@@ -62,7 +62,6 @@ set(VT3_CORE_COMMON
     src/audio/adx.c
     src/input/input.c
     src/ui/touch_controls.c
-    src/ui/touch_layout.c
     src/core/thermal.c
     src/ui/touch_core.c
     src/ui/touch_config.c

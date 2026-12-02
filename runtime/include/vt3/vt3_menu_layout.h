@@ -8,8 +8,6 @@
 #ifndef VT3_MENU_LAYOUT_H
 #define VT3_MENU_LAYOUT_H
 
-#include <stddef.h>
-
 /* The quick menu's rows, in the order they are drawn and dispatched. */
 #define VT3_MENU_ROWS 6
 #define VT3_MENU_ROW_H 40.0f
@@ -19,14 +17,7 @@ typedef struct vt3_menu_row {
     float x, y, w, h;
 } vt3_menu_row;
 
-/* The scale the whole plate is drawn at: 1 on any frame that can hold it, and a smaller factor
- * (never below 0.55) on one that cannot, so the panel, the rows and the text shrink together
- * instead of the plate running off a short frame. Callers that draw text multiply their glyph size
- * by this, which is what keeps a label inside its bar on a 640x360 frame. */
-float vt3_menu_fit(float lw, float lh);
-
-/* The panel for a logical frame: centred, 56% of the width clamped to 320..560 px, scaled by
- * vt3_menu_fit. */
+/* The panel for a logical frame: centred, 56% of the width clamped to 320..560 px. */
 void vt3_menu_panel(float lw, float lh, float *x, float *y, float *w, float *h);
 
 /* Row `row`'s drawn bar, or an empty rect for a row out of range. */
@@ -37,10 +28,5 @@ vt3_menu_row vt3_menu_row_rect(float lw, float lh, int row);
  * lw and lh are the renderer's logical frame and must be positive (a caller with no frame yet has
  * nothing on screen to hit-test). */
 int vt3_menu_row_at(float lx, float ly, float lw, float lh);
-
-/* Shortens a label to max_w at glyph size px: the text unchanged when it fits, otherwise a prefix
- * and "...". The result is NUL-terminated and its length is returned; it is always shorter than
- * cap. This is what stops a long translation from running out of its row and under the switch. */
-int vt3_menu_elide(const char *label, float max_w, float px, char *out, size_t cap);
 
 #endif /* VT3_MENU_LAYOUT_H */

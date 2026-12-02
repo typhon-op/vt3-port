@@ -28,28 +28,12 @@ public class TouchPreview extends BaseActivity {
     PreviewView view;
     TextView status, lockButton;
     String[] layouts, profiles, controls;   /* names, one for one with TouchConfig's ids */
-    float uiScale = 1f;                     /* the player's global control size, as the runtime has it */
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         cfg = TouchConfig.load(this);
-        uiScale = readUiScale();
         setContentView(build());
-    }
-
-    /**
-     * The size slider on the settings screen (touch_scale_pct) is applied by the runtime as
-     * VT3_TOUCH_SCALE, on top of every control. The preview draws at the same size, so a control
-     * cannot look right here and larger (or smaller) in the match.
-     */
-    float readUiScale() {
-        try {
-            int pct = Integer.parseInt(Markers.read(Game.root(this), "touch_scale_pct", "100").trim());
-            return TouchGeometry.clamp(pct / 100f, 0.4f, 2.5f);
-        } catch (RuntimeException e) {
-            return 1f;
-        }
     }
 
     @Override
@@ -74,7 +58,7 @@ public class TouchPreview extends BaseActivity {
 
         LinearLayout head = Ui.rowOf(this);
         head.setBackgroundResource(R.drawable.bg_tab_selected);
-        Ui.padStartEnd(head, Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+        head.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
         TextView title = Ui.title(this, getString(R.string.touch_prev_title));
         head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         lockButton = Ui.text(this, getString(cfg.locked()
@@ -137,12 +121,36 @@ public class TouchPreview extends BaseActivity {
             setBackgroundColor(0xFF171A1F);
         }
 
-        /* Geometry, straight from the mirror of the runtime's own arithmetic, so the preview and the
-         * match cannot drift apart: a circle comes back {cx, cy, r}, a pill {cx, cy, 0, w, h}. */
+        /* Geometry helpers, per control index in TouchConfig.CTL_IDS order. */
         float[] centre(int i) {
+            float W = getWidth(), H = getHeight();
             String id = TouchConfig.CTL_IDS[i];
-            return TouchGeometry.geom(i, getWidth(), getHeight(), s, cfg.ctlSize(id),
-                    cfg.ctlX(id), cfg.ctlY(id));
+            float size = cfg.ctlSize(id);
+            float x = cfg.ctlX(id), y = cfg.ctlY(id);
+            switch (i) {
+            case 0: return new float[]{ x >= 0 ? x * W : 200 * s, y >= 0 ? y * H : H - 200 * s, 168 * s * size };
+            case 1: case 2: case 3: case 4: {
+                float d = 152 * s * size;
+                float acx = W - 275 * s, acy = H - 250 * s;
+                float ox = i == 1 ? 0 : i == 2 ? 1 : i == 3 ? -1 : 0;
+                float oy = i == 1 ? 1 : i == 2 ? 0 : i == 3 ? 0 : -1;
+                return new float[]{ x >= 0 ? x * W : acx + ox * d, y >= 0 ? y * H : acy + oy * d, 74 * s * size };
+            }
+            case 5: case 6: {
+                float w = 150 * s * size, h = 62 * s * size;
+                float defx = i == 5 ? 40 * s + w / 2 : W - 40 * s - w / 2;
+                return new float[]{ x >= 0 ? x * W : defx, y >= 0 ? y * H : 34 * s + h / 2, 0, w, h };
+            }
+            case 7: case 8: {
+                float px = 4.2f * s * size;
+                float w = (i == 7 ? 6 : 5) * 8 * px + 48 * s * size;
+                float h = 66 * s * size;
+                float defx = W / 2 + (i == 7 ? -140 * s : 140 * s);
+                return new float[]{ x >= 0 ? x * W : defx, y >= 0 ? y * H : H - 78 * s, 0, w, h };
+            }
+            default:
+                return new float[]{ x >= 0 ? x * W : W * 0.5f, y >= 0 ? y * H : H * 0.42f, 110 * s * size };
+            }
         }
 
         float[] handle(int i) {
@@ -201,7 +209,7 @@ public class TouchPreview extends BaseActivity {
         @Override
         protected void onDraw(android.graphics.Canvas c) {
             super.onDraw(c);
-            s = TouchGeometry.scale(getHeight(), uiScale);
+            s = getHeight() / 1080f;
             android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
             android.graphics.Paint text = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
             text.setColor(0xFFEDEFF4);
@@ -231,16 +239,14 @@ public class TouchPreview extends BaseActivity {
                 String label = i == 0 ? getString(R.string.touch_prev_stick)
                         : i == 9 ? getString(R.string.touch_prev_swipe)
                         : controls[i].toUpperCase(Locale.US);
-                /* Measured, not counted: a translated or Arabic label is not one glyph per letter. */
-                float tw = text.measureText(label);
-                c.drawText(label, g[0] - tw * 0.5f, g[1] + text.getTextSize() * 0.36f, text);
+                c.drawText(label, g[0] - label.length() * 7 * s * 1.2f, g[1] + 8 * s, text);
             }
 
             /* Knob: where the thumb is, so full travel is visible. */
             float[] st = centre(0);
             if (present(0) && owner.containsValue(0)) {
                 p.setColor(0x55FFFFFF);
-                c.drawCircle(lx, ly, TouchGeometry.knobRadius(st[2]), p);
+                c.drawCircle(lx, ly, 70 * s * cfg.ctlSize("stick"), p);
             }
 
             /* Selection: an orange ring and a resize handle, so it is obvious what a drag moves. */
@@ -257,14 +263,9 @@ public class TouchPreview extends BaseActivity {
                 c.drawCircle(h[0], h[1], 18 * s, p);
             }
 
-            /* Diagnostics block. In a right-to-left interface the lines start at the right edge,
-             * which is where an Arabic reader looks for them. */
-            boolean rtl = Ui.rtl(TouchPreview.this);
+            /* Diagnostics block. */
             text.setTextSize(22 * s * 1.2f);
             text.setColor(0xFF9FE0A8);
-            text.setTextAlign(rtl ? android.graphics.Paint.Align.RIGHT
-                    : android.graphics.Paint.Align.LEFT);
-            float tx = rtl ? getWidth() - 24 * s : 24 * s;
             float y = 40 * s * 1.2f;
             String[] lines = {
                     getString(R.string.touch_prev_mode,
@@ -283,7 +284,7 @@ public class TouchPreview extends BaseActivity {
                                     .toUpperCase(Locale.US) : ""),
             };
             for (String line : lines) {
-                c.drawText(line, tx, y, text);
+                c.drawText(line, 24 * s, y, text);
                 y += 30 * s * 1.2f;
             }
             if (status != null) status.setText(getString(R.string.touch_prev_note));
@@ -331,7 +332,7 @@ public class TouchPreview extends BaseActivity {
             int action = e.getActionMasked();
             int idx = e.getActionIndex();
             int id = e.getPointerId(idx);
-            if (s <= 0) s = TouchGeometry.scale(getHeight(), uiScale);
+            if (s <= 0) s = getHeight() / 1080f;
 
             /* Unlocked: the canvas is the editor. Locked: it is the control test. */
             if (!cfg.locked()) {
