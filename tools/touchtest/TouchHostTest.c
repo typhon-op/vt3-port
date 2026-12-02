@@ -116,6 +116,134 @@ static void test_mode_switching(void)
     check(s.mode == VT3_TOUCH_ANALOG, "mode state records analog");
 }
 
+/* 2b. The asymmetric dwell: the overlay asks for one dwell per direction, so the side that has an
+ * authoritative answer switches on the frame that asks for it. The match side is authoritative (a
+ * frame the detector has confirmed as a rally), and so is the port's own pause menu; only the way
+ * into a guest menu keeps a dwell, so one quiet frame in a rally cannot repaint the controls. */
+static void test_mode_dwell_asymmetric(void)
+{
+    vt3_mode_state s;
+    int changed = 0;
+
+    /* Into a guest menu: 140 ms, exactly as before. */
+    memset(&s, 0, sizeof s);
+    check(vt3_mode_update_to(&s, 1, 1000, 140, 0, &changed) == VT3_TOUCH_ANALOG && !changed,
+          "a guest menu arms its dwell on the first quiet frame");
+    check(vt3_mode_update_to(&s, 1, 1139, 140, 0, &changed) == VT3_TOUCH_ANALOG && !changed,
+          "the guest menu side still waits for its dwell");
+    check(vt3_mode_update_to(&s, 1, 1140, 140, 0, &changed) == VT3_TOUCH_DPAD && changed,
+          "and switches when it expires");
+
+    /* Out of it: no dwell at all. The call that reports the confirmed rally is the call that
+     * switches, so the full layout is drawn on that same frame -- not the frame after it. */
+    changed = 0;
+    check(vt3_mode_update_to(&s, 0, 1141, 140, 0, &changed) == VT3_TOUCH_ANALOG && changed,
+          "a confirmed match frame switches to analog in the very call that asks for it");
+    check(vt3_mode_update_to(&s, 0, 1200, 140, 0, &changed) == VT3_TOUCH_ANALOG && !changed,
+          "and the match layout is not switched again a frame later");
+    check(vt3_mode_update_to(&s, 1, 1210, 140, 0, &changed) == VT3_TOUCH_ANALOG && !changed,
+          "a menu cannot come back without its own dwell");
+
+    /* The port's own pause menu is authoritative in both directions: 0 on each side. */
+    check(vt3_mode_update_to(&s, 1, 1300, 0, 0, &changed) == VT3_TOUCH_DPAD && changed,
+          "the pause menu switches at once, with no dwell to wait for");
+    check(vt3_mode_update_to(&s, 0, 1300, 0, 0, &changed) == VT3_TOUCH_ANALOG && changed,
+          "and closing it is just as immediate, in the same millisecond");
+
+    /* The two dwells are independent, not one value used twice: the reverse arrangement holds
+     * too, so the caller's choice is what decides and not an accident of the argument order. */
+    memset(&s, 0, sizeof s);
+    check(vt3_mode_update_to(&s, 1, 0, 0, 140, &changed) == VT3_TOUCH_DPAD && changed,
+          "to_dpad = 0 switches on the first call");
+    check(vt3_mode_update_to(&s, 0, 5, 0, 140, &changed) == VT3_TOUCH_DPAD && !changed,
+          "to_analog = 140 waits instead");
+    check(vt3_mode_update_to(&s, 0, 144, 0, 140, &changed) == VT3_TOUCH_DPAD && !changed,
+          "still waiting just before that dwell expires");
+    check(vt3_mode_update_to(&s, 0, 145, 0, 140, &changed) == VT3_TOUCH_ANALOG && changed,
+          "and switches when the analog side's dwell expires");
+
+    /* A request that goes back to the current mode clears the run, so the next request starts its
+     * dwell again rather than inheriting the time the first one had built up. */
+    memset(&s, 0, sizeof s);
+    check(vt3_mode_update_to(&s, 1, 0, 140, 140, &changed) == VT3_TOUCH_ANALOG && !changed,
+          "a request arms the dwell");
+    check(vt3_mode_update_to(&s, 0, 50, 140, 140, &changed) == VT3_TOUCH_ANALOG && !changed,
+          "going back to the current mode switches nothing");
+    check(vt3_mode_update_to(&s, 1, 60, 140, 140, &changed) == VT3_TOUCH_ANALOG && !changed,
+          "the next request starts a fresh dwell");
+    check(vt3_mode_update_to(&s, 1, 199, 140, 140, &changed) == VT3_TOUCH_ANALOG && !changed,
+          "so the old run's time does not count towards it");
+    check(vt3_mode_update_to(&s, 1, 200, 140, 140, &changed) == VT3_TOUCH_DPAD && changed,
+          "and the fresh dwell expires 140 ms after it started");
+
+    /* The one-dwell entry point is exactly the symmetric case of the general one: that is what the
+     * regression test above pins, and why the overlay no longer calls it. */
+    memset(&s, 0, sizeof s);
+    check(vt3_mode_update(&s, 1, 0, 120, &changed) == VT3_TOUCH_ANALOG && !changed,
+          "the symmetric call still dwells on the way into a menu");
+    check(vt3_mode_update(&s, 1, 120, 120, &changed) == VT3_TOUCH_DPAD && changed,
+          "and switches when it expires");
+    check(vt3_mode_update(&s, 0, 130, 120, &changed) == VT3_TOUCH_DPAD && !changed,
+          "but with one dwell it also waits on the way back to a match");
+    check(vt3_mode_update(&s, 0, 250, 120, &changed) == VT3_TOUCH_ANALOG && changed,
+          "which is the delay the asymmetric call exists to remove");
+}
+
+/* 2c. The whole chain the overlay runs: the frame classification feeds the mode switch. Quiet
+ * frames -- the guest's intro, boot and title screens, which are quiet and can move a little -- are
+ * a menu, and a match frame is a match. What the test pins is where the delay between "the match is
+ * on screen" and "the match layout is on screen" lives: in the detector (a second rally frame, by
+ * design), never in a dwell on top of it. */
+static void test_menu_detect_with_dwell(void)
+{
+    vt3_menu_detect_state det;
+    vt3_mode_state s;
+    memset(&det, 0, sizeof det);
+    memset(&s, 0, sizeof s);
+
+    uint32_t t = 0;
+    int pad_at = -1;
+    for (int i = 0; i < 60; i++) {
+        /* A quiet intro that is not perfectly still: its draw count moves a few calls a frame. */
+        int menu = vt3_menu_detect_update(&det, 10 + i % 4);
+        int changed = 0;
+        int m = vt3_mode_update_to(&s, menu, t, menu ? 140u : 0u, 0u, &changed);
+        if (m == VT3_TOUCH_DPAD && pad_at < 0) pad_at = i;
+        t += 16;
+    }
+    check(pad_at >= VT3_MENU_DETECT_MENU_FRAMES,
+          "a quiet intro reaches the menu pad only after the detector's quiet run");
+    check(pad_at <= VT3_MENU_DETECT_MENU_FRAMES + 12,
+          "and only after the menu side's dwell, not on the first quiet frame");
+    check(s.mode == VT3_TOUCH_DPAD, "the intro ends with the menu pad up");
+
+    /* The match starts. The first rally frame is not a confirmation, so the menu pad is still up for
+     * that one frame -- that is the detector's own settle, not a dwell. */
+    int menu = vt3_menu_detect_update(&det, 240);
+    int changed = 0;
+    int m = vt3_mode_update_to(&s, menu, t, menu ? 140u : 0u, 0u, &changed);
+    check(menu == 1, "one rally frame does not confirm a match");
+    check(m == VT3_TOUCH_DPAD && !changed, "so the menu pad is still up on that frame");
+    t += 16;
+
+    /* The second one does, and the layout changes on that very frame: at 60 fps the match pad is
+     * one frame behind the first rally frame, which is the most the intro can ever cost. */
+    menu = vt3_menu_detect_update(&det, 240);
+    changed = 0;
+    m = vt3_mode_update_to(&s, menu, t, menu ? 140u : 0u, 0u, &changed);
+    check(menu == 0, "the second rally frame in a row confirms the match");
+    check(m == VT3_TOUCH_ANALOG && changed,
+          "and the full match layout is back on that same frame, with no dwell on top");
+    t += 16;
+
+    /* Inside the rally a single quiet frame is not a menu either, so the layout does not flicker. */
+    int q = vt3_menu_detect_update(&det, 20);
+    changed = 0;
+    m = vt3_mode_update_to(&s, q, t, q ? 140u : 0u, 0u, &changed);
+    check(q == 0 && m == VT3_TOUCH_ANALOG && !changed,
+          "one quiet frame in a rally leaves the match layout alone");
+}
+
 /* 5. Menu navigation repeat timing. */
 static void test_repeat_timing(void)
 {
@@ -481,6 +609,8 @@ int main(void)
 {
     test_default_matches_original();
     test_mode_switching();
+    test_mode_dwell_asymmetric();
+    test_menu_detect_with_dwell();
     test_repeat_timing();
     test_button_table();
     test_ownership();

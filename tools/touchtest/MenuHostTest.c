@@ -60,8 +60,8 @@ static void fits_the_frame(float lw, float lh)
 
     snprintf(what, sizeof what, "%gx%g: fit is 1 or less", lw, lh);
     check(fit > 0.0f && fit <= 1.0f, what);
-    snprintf(what, sizeof what, "%gx%g: fit never goes below 0.55", lw, lh);
-    check(fit >= 0.55f, what);
+    snprintf(what, sizeof what, "%gx%g: fit never goes below 0.40", lw, lh);
+    check(fit >= 0.40f, what);
     snprintf(what, sizeof what, "%gx%g: the plate is on the frame", lw, lh);
     check(x >= 0.0f && y >= 0.0f && x + w <= lw && y + h <= lh, what);
     /* ... with its margin intact wherever the frame is big enough to keep one. */
@@ -186,6 +186,9 @@ int main(void)
     one_size(320.0f, 240.0f);
     one_size(1920.0f, 1080.0f);
     one_size(480.0f, 270.0f);
+    /* Below the old 55 % floor: the plate has to keep shrinking instead of running off the frame. */
+    one_size(320.0f, 180.0f);
+    one_size(200.0f, 160.0f);
     one_size(960.0f, 540.0f);
     one_size(1080.0f, 2400.0f);
     one_size(2560.0f, 1080.0f);
