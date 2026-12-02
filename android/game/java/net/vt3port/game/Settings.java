@@ -257,7 +257,7 @@ public class Settings extends BaseActivity {
                 + GraphicsProfile.describeDisplay(this) + "\n"
                 + getString(R.string.settings_effective,
                 Markers.read(root, "fps_cap", "auto"),
-                Markers.read(root, "render_h", getString(R.string.settings_native)),
+                Markers.read(root, "render_h", Integer.toString(GraphicsProfile.DEFAULT_H)),
                 Markers.read(root, "aniso", "auto"),
                 Markers.read(root, "render_scale_pct", "100"))));
 

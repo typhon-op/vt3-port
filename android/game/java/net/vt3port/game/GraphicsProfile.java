@@ -38,8 +38,16 @@ public final class GraphicsProfile {
     public static final int ULTRA = 0, HIGH = 1, BALANCED = 2, PERFORMANCE = 3, LOW = 4, MINIMUM = 5;
     public static final String[] TIER_NAME = { "Ultra", "High", "Balanced", "Performance", "Low", "Minimum" };
 
+    /* The height the runtime renders at unless a height is pinned: the 1080-line ceiling in
+     * runtime/include/vt3/vt3_frame.h (VT3_FRAME_MAX_H). The top tiers reach it by writing this
+     * height rather than by leaving the marker unset, so the settings screen, the diagnostics
+     * report and the log name the frame the GPU actually fills. A render height of 0 keeps its own
+     * meaning: the player's "Native panel" pick, which the runtime resolves to the same default.
+     * Keep this equal to VT3_FRAME_MAX_H; there is no build step that can check the pair. */
+    public static final int DEFAULT_H = 1080;
+
     /* Defaults per tier: render height (0 = the panel's own), frame cap, anisotropy. */
-    static final int[] TIER_H = { 0, 0, 1080, 900, 720, 540 };
+    static final int[] TIER_H = { DEFAULT_H, DEFAULT_H, DEFAULT_H, 900, 720, 540 };
     static final int[] TIER_FPS = { 60, 60, 60, 60, 30, 30 };
     static final int[] TIER_ANISO = { 16, 16, 8, 4, 2, 1 };
 
@@ -300,13 +308,16 @@ public final class GraphicsProfile {
         Integer oscale = Markers.readInt(root, "override_scale", null);
 
         int fps = ofps != null ? ofps : TIER_FPS[tier];
+        int base_h = TIER_H[tier];
         int height = ores != null ? ores : TIER_H[hi];
         int aniso = oaniso != null ? oaniso : TIER_ANISO[tier];
         int scale = oscale != null ? oscale : 100;
-        /* The ladder's top two tiers both render at the panel's own height, so a thermal rung there
-         * has to move the scale instead: 85 % at SEVERE, 75 % at CRITICAL. Never applied to a height
-         * the player pinned themselves. */
-        if (ores == null && height == 0 && rung > 0) scale = Math.min(scale, rung >= 2 ? 75 : 85);
+        /* The top tiers all sit at the runtime's default height, so their rung cannot lower the
+         * ladder: lower the height itself, 85 % at SEVERE and 75 % at CRITICAL (918 and 810 lines,
+         * even as the runtime's frame prefers). Tiers below the default keep their own ladder rung,
+         * and a height the player pinned is never touched. */
+        if (ores == null && rung > 0 && base_h >= DEFAULT_H && height >= base_h)
+            height = (DEFAULT_H * (rung >= 2 ? 75 : 85) / 100) & ~1;
         /* The runtime lowers anisotropy under heat; the marker already reflects the cap so a
          * restart does not undo it. */
         if (thermal >= 2) aniso = Math.min(aniso, 8);
@@ -325,8 +336,12 @@ public final class GraphicsProfile {
         Markers.write(root, "render_scale_pct", Integer.toString(scale));
         Markers.write(root, "no_vsm", shadows ? null : "1");
         Markers.write(root, "no_widescreen", wide ? null : "1");
+        /* Report the height the runtime will use, never "native": an unset marker is the
+         * runtime's 1080 default, not the panel's own resolution. */
+        int effective_h = height > 0 ? height : DEFAULT_H;
         DiagLog.i(TAG, "tier " + TIER_NAME[tier] + " preset " + preset + " thermal " + thermal
-                + " guard " + guard + " -> fps " + fps + " height " + (height > 0 ? height : "native")
+                + " guard " + guard + " -> fps " + fps + " height " + effective_h
+                + (height > 0 ? "" : " (default)")
                 + " aniso " + aniso + " scale " + scale + "% shadows " + shadows + " wide " + wide);
     }
 

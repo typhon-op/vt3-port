@@ -161,8 +161,8 @@ final class DiagInfo {
         d.graphics.put("Vulkan extensions", value(m.get("gpu_extensions"), "unavailable"));
         d.graphics.put("Graphics preset", value(GraphicsProfile.read(root, "preset", "auto"), "auto"));
         d.graphics.put("Frame cap", value(GraphicsProfile.read(root, "fps_cap", "unset"), "unset"));
-        d.graphics.put("Resolution marker", value(GraphicsProfile.read(root, "render_h", "native panel"),
-                "native panel"));
+        d.graphics.put("Resolution marker", value(GraphicsProfile.read(root, "render_h", null),
+                "unset: the runtime default " + GraphicsProfile.DEFAULT_H + " lines"));
         d.graphics.put("Anisotropy cap", value(GraphicsProfile.read(root, "aniso", "unset"), "unset"));
         d.graphics.put("Render scale", value(GraphicsProfile.read(root, "render_scale_pct", "100"), "100") + " %");
         d.graphics.put("Custom overrides", overrides(root));
@@ -194,6 +194,10 @@ final class DiagInfo {
             String v = GraphicsProfile.read(root, k[0], null);
             if (v != null) {
                 if (sb.length() > 0) sb.append(", ");
+                /* A 0 resolution is the "Native panel" pick, which the runtime resolves to its own
+                 * 1080-line default: report what that is instead of a bare 0. */
+                if ("override_res".equals(k[0]) && "0".equals(v))
+                    v = "native panel (runtime default " + GraphicsProfile.DEFAULT_H + ")";
                 sb.append(k[1]).append('=').append(v);
             }
         }
