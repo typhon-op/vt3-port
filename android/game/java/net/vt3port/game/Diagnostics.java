@@ -40,7 +40,7 @@ public class Diagnostics extends BaseActivity {
     static final int SAVE = 101;
     static final String LAST_URI = "last_report_uri";
 
-    TextView state, status;
+    TextView state, apkInfo, status, startup;
     CheckBox detail;
     String pendingText;
     String pendingName;
@@ -78,6 +78,19 @@ public class Diagnostics extends BaseActivity {
         state.setPadding(dp(12), dp(12), dp(12), dp(12));
         box.addView(state);
 
+        apkInfo = new TextView(this);
+        apkInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        apkInfo.setTextColor(getColor(R.color.vt3_muted));
+        apkInfo.setPadding(dp(12), dp(6), dp(12), 0);
+        apkInfo.setTextIsSelectable(true);
+        box.addView(apkInfo);
+
+        startup = new TextView(this);
+        startup.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        startup.setTextColor(getColor(R.color.vt3_muted));
+        startup.setPadding(0, dp(8), 0, 0);
+        box.addView(startup);
+
         detail = new CheckBox(this);
         detail.setText(R.string.diagnostics_detail);
         detail.setTextColor(getColor(R.color.vt3_text));
@@ -91,6 +104,7 @@ public class Diagnostics extends BaseActivity {
         box.addView(detail);
 
         button(box, R.string.diagnostics_view, this::viewLogs);
+        button(box, R.string.diagnostics_startup, this::viewStartup);
         button(box, R.string.diagnostics_generate, this::generate);
         button(box, R.string.diagnostics_save, this::save);
         button(box, R.string.diagnostics_share, this::share);
@@ -137,11 +151,7 @@ public class Diagnostics extends BaseActivity {
     }
 
     private void refresh() {
-        String version = "unknown";
-        try {
-            version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-        } catch (Exception ignored) {
-        }
+        String version = appVersion();
         SimpleDateFormat fmt = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US);
         long at = DiagLog.lastReportAt();
         String last = DiagLog.lastError();
@@ -154,6 +164,31 @@ public class Diagnostics extends BaseActivity {
                 at == 0 ? getString(R.string.diagnostics_never) : fmt.format(new Date(at)),
                 last.isEmpty() ? getString(R.string.diagnostics_no_error)
                         : (nl > 0 ? last.substring(0, nl) : last)));
+        /* Which install is actually running, on the screen itself: a report is then not needed to
+         * tell this build from an older one left on the phone. */
+        apkInfo.setText(getString(R.string.diagnostics_apk, appBuild(), DiagInfo.apkSha256(this)));
+        File trace = DiagLog.startupFile();
+        long traceBytes = trace != null && trace.isFile() ? trace.length() : -1;
+        startup.setText(getString(R.string.diagnostics_startup_state,
+                trace == null ? "?" : trace.getAbsolutePath(),
+                traceBytes < 0 ? getString(R.string.diagnostics_startup_missing)
+                        : getString(R.string.diagnostics_startup_size, humanBytes(traceBytes))));
+    }
+
+    /**
+     * The start-up trace on screen: every milestone of the last launches, in order, read here on the
+     * phone. That is the whole point of this build, so the button is next to the logs.
+     */
+    private void viewStartup() {
+        File f = DiagLog.startupFile();
+        if (f == null) {
+            say(getString(R.string.diagnostics_startup_missing));
+            return;
+        }
+        String text = DiagLog.readText(f, 400000);
+        if (text.trim().isEmpty()) text = getString(R.string.diagnostics_startup_empty);
+        DiagLog.i("diagnostics", "start-up trace viewed (" + f.length() + " bytes)");
+        dialog(getString(R.string.diagnostics_startup) + "\n" + f.getAbsolutePath(), text, true);
     }
 
     private static String humanBytes(long n) {
@@ -182,14 +217,41 @@ public class Diagnostics extends BaseActivity {
         DiagData data = DiagInfo.collect(this, core);
         String text = DiagReport.build(data, core);
         pendingText = text;
-        pendingName = DiagReport.suggestName();
+        pendingName = DiagReport.suggestName(appVersion());
         DiagLog.i("diagnostics", "report generated, " + text.length() + " chars, " + pendingName);
         return text;
     }
 
+    /** The running package's build number alone. */
+    private String appBuild() {
+        try {
+            android.content.pm.PackageInfo pi =
+                    getPackageManager().getPackageInfo(getPackageName(), 0);
+            long code = android.os.Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
+            return Long.toString(code);
+        } catch (Exception e) {
+            return "unknown";
+        }
+    }
+
+    /** Version and build of the package actually running, as one string. */
+    private String appVersion() {
+        try {
+            android.content.pm.PackageInfo pi =
+                    getPackageManager().getPackageInfo(getPackageName(), 0);
+            long code = android.os.Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
+            return (pi.versionName == null ? "unknown" : pi.versionName) + " (build " + code + ")";
+        } catch (Exception e) {
+            return "unknown";
+        }
+    }
+
     private void generate() {
         String text = buildReport();
-        String preview = text.length() > 12000 ? text.substring(0, 12000) + "\n[...]" : text;
+        /* Large enough that the report's start-up trace section is on screen, not cut off. */
+        String preview = text.length() > 40000
+                ? text.substring(0, 40000) + "\n[... report continues; Save or Share for all of it]"
+                : text;
         TextView view = new TextView(this);
         view.setText(preview);
         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);

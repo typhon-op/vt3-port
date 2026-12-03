@@ -4,6 +4,7 @@
  */
 #include "d3d9_internal.h"
 #include "vt3/vt3_log.h"
+#include "vt3/vt3_startup.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -245,13 +246,32 @@ HRESULT WINAPI IDirect3D9_CreateDevice(GPTR This, UINT Adapter, UINT DeviceType,
                                        DWORD BehaviorFlags, GPTR pPresentationParameters,
                                        GPTR ppReturnedDeviceInterface)
 {
-    if (!d3d9_host_of(This, D3D9_KIND_D3D9)) return D3DERR_CHK_INVALIDCALL;
-    if (Adapter != 0 || DeviceType != D3DDEVTYPE_CHK_HAL) return D3DERR_CHK_INVALIDCALL;
-    if (!ppReturnedDeviceInterface || !d3d9_gmem(pPresentationParameters, 56)) return D3DERR_CHK_INVALIDCALL;
+    uint32_t req_w = pPresentationParameters ? d3d9_rd(pPresentationParameters, 0) : 0;
+    uint32_t req_h = pPresentationParameters ? d3d9_rd(pPresentationParameters, 4) : 0;
+    vt3_startup_mark("CreateDevice", "entry: adapter %u, type %u, %ux%u back buffer, behavior 0x%x",
+                     (unsigned)Adapter, (unsigned)DeviceType, (unsigned)req_w, (unsigned)req_h,
+                     (unsigned)BehaviorFlags);
+    if (!d3d9_host_of(This, D3D9_KIND_D3D9)) {
+        vt3_startup_fail("CreateDevice", (int)D3DERR_CHK_INVALIDCALL, "This is not an IDirect3D9");
+        return D3DERR_CHK_INVALIDCALL;
+    }
+    if (Adapter != 0 || DeviceType != D3DDEVTYPE_CHK_HAL) {
+        vt3_startup_fail("CreateDevice", (int)D3DERR_CHK_INVALIDCALL,
+                         "adapter %u type %u is not the HAL device at 0", (unsigned)Adapter, (unsigned)DeviceType);
+        return D3DERR_CHK_INVALIDCALL;
+    }
+    if (!ppReturnedDeviceInterface || !d3d9_gmem(pPresentationParameters, 56)) {
+        vt3_startup_fail("CreateDevice", (int)D3DERR_CHK_INVALIDCALL,
+                         "the presentation parameters or the output pointer is not guest memory");
+        return D3DERR_CHK_INVALIDCALL;
+    }
     vt3s_store_u32(ppReturnedDeviceInterface, 0);
 
     d3d9_device *d = calloc(1, sizeof *d);
-    if (!d) return E_OUTOFMEMORY_D3D9;
+    if (!d) {
+        vt3_startup_fail("CreateDevice", (int)E_OUTOFMEMORY_D3D9, "out of host memory for the device");
+        return E_OUTOFMEMORY_D3D9;
+    }
     d->parent = This;
     d->adapter = Adapter;
     d->devtype = DeviceType;
@@ -263,11 +283,21 @@ HRESULT WINAPI IDirect3D9_CreateDevice(GPTR This, UINT Adapter, UINT DeviceType,
     GPTR dev = d3d9_obj_new(D3D9_KIND_DEVICE, d, This);
     if (!dev) {
         free(d);
+        vt3_startup_fail("CreateDevice", (int)E_OUTOFMEMORY_D3D9, "no free object slot or guest heap");
         return E_OUTOFMEMORY_D3D9;
     }
     uint32_t w = d->pp[0] ? d->pp[0] : 640, h = d->pp[1] ? d->pp[1] : 480;
     uint32_t bbfmt = d->pp[2] ? d->pp[2] : D3DFMT_CHK_X8R8G8B8;
-    d->gpu = d3d9_gpu_init(w, h) == 0;
+    int gpu_rc = d3d9_gpu_init(w, h);
+    d->gpu = gpu_rc == 0;
+    if (gpu_rc == 0) {
+        vt3_startup_mark("renderer", "d3d9_gpu_init ok: the renderer is up at %ux%u", w, h);
+    } else {
+        /* Recorded, never hidden: a device that carries on without a renderer draws nothing, and
+         * the only way to tell that apart from a frame that is simply black is this line. */
+        vt3_startup_fail("renderer", gpu_rc, "d3d9_gpu_init returned %d: CreateDevice continues "
+                         "headless, so nothing will be presented", gpu_rc);
+    }
 
     /* The back buffer and the auto depth-stencil are objects the game can fetch, so they exist from the start. */
     d->backbuffer = d3d9_create_surface_obj(dev, w, h, bbfmt, 0x1u, 0, 0, 1);
@@ -281,5 +311,7 @@ HRESULT WINAPI IDirect3D9_CreateDevice(GPTR This, UINT Adapter, UINT DeviceType,
     vt3s_store_u32(ppReturnedDeviceInterface, dev);
     VT3_INFO("CreateDevice: IDirect3DDevice9 at 0x%08x (%ux%u back buffer, %s)", dev, (unsigned)w,
              (unsigned)h, d->gpu ? "renderer" : "headless");
+    vt3_startup_mark("CreateDevice", "exit: S_OK, IDirect3DDevice9 at 0x%08x, %ux%u back buffer, %s",
+                     dev, (unsigned)w, (unsigned)h, d->gpu ? "renderer" : "headless");
     return S_OK;
 }

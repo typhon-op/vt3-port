@@ -65,6 +65,8 @@ public final class DiagLog {
         }
         i("app", "application start (pid " + android.os.Process.myPid() + ", API "
                 + android.os.Build.VERSION.SDK_INT + ")");
+        startup("app", "Application started (pid " + android.os.Process.myPid() + ", API "
+                + android.os.Build.VERSION.SDK_INT + ", " + android.os.Build.MODEL + ")");
         if (!previousSession.isEmpty()) w("app", previousSession);
     }
 
@@ -90,6 +92,29 @@ public final class DiagLog {
 
     public static File diagnosticsDir() {
         return core != null ? core.directory() : new File(root, "diagnostics");
+    }
+
+    /** The start-up trace this diagnostic build writes beside the markers (plain text). */
+    public static File startupFile() {
+        return root == null ? null : new File(root, "VT3_STARTUP_DIAGNOSTICS.txt");
+    }
+
+    /**
+     * Appends one line to the start-up trace from Java: the same file the native runtime appends to,
+     * so the activity's start and the engine's own milestones read as one sequence. The offset is
+     * measured from this process's start (the native side measures from loading the game library).
+     */
+    public static void startup(String stage, String detail) {
+        File f = startupFile();
+        if (f == null) return;
+        SimpleDateFormat fmt = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US);
+        String line = fmt.format(new Date()) + "  [java +" + (System.currentTimeMillis() - startedAt)
+                + "ms]  " + stage + "  ok: " + detail + '\n';
+        try (FileOutputStream out = new FileOutputStream(f, true)) {
+            out.write(line.getBytes(StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            Log.w("vt3", "start-up trace not written: " + e.getMessage());
+        }
     }
 
     public static long startedAt() {

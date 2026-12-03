@@ -23,6 +23,11 @@ public final class DiagData {
     /** Recent warnings/errors from the log, oldest first. */
     public final List<String> errors = new ArrayList<>();
 
+    /** The start-up trace's most recent lines, as read from the phone (empty when none exist). */
+    public String startupTrace = "";
+    /** Where the trace was looked for, its size, or why it is missing. */
+    public String startupTracePath = "";
+
     public String crashLog = "";
     public String previousSession = "";
     public String lastError = "";

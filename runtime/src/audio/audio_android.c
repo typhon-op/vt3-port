@@ -14,6 +14,7 @@
 #include "vt3/vt3_audio.h"
 #include "vt3/vt3_diag.h"
 #include "vt3/vt3_log.h"
+#include "vt3/vt3_startup.h"
 
 #include <aaudio/AAudio.h>
 
@@ -121,6 +122,10 @@ static aaudio_data_callback_result_t data_callback(AAudioStream *stream, void *u
         }
     }
     if (locked) pthread_mutex_unlock(&g_open_mu);
+    /* One line, once, on the first callback that actually delivered samples: "the stream runs and
+     * the mixer fills it" is a different fact from "the stream opened". A single write(2) here is
+     * not real-time practice; it happens once in the life of the process, on this diagnostic build. */
+    if (got > 0) vt3_startup_once("audio_callback", "first callback delivered %zu of %zu bytes", got, want);
     if (got < want) memset((uint8_t *)audio + got, 0, want - got);
     return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
@@ -195,6 +200,8 @@ static int open_stream(vt3_audio *a)
     if (rc != AAUDIO_OK || !a->stream) {
         VT3_CERROR("audio", (int)rc, "AAudio open failed: %s", AAudio_convertResultToText(rc));
         vt3_diag_counter("audio_open_failures", 1);
+        vt3_startup_fail("audio_open", (int)rc, "AAudioStreamBuilder_openStream: %s",
+                         AAudio_convertResultToText(rc));
         a->stream = NULL;
         return -1;
     }
@@ -203,11 +210,17 @@ static int open_stream(vt3_audio *a)
     if (rc != AAUDIO_OK) {
         VT3_CERROR("audio", (int)rc, "AAudio start failed: %s", AAudio_convertResultToText(rc));
         vt3_diag_counter("audio_open_failures", 1);
+        vt3_startup_fail("audio_start", (int)rc, "AAudioStream_requestStart: %s",
+                         AAudio_convertResultToText(rc));
         AAudioStream_close(a->stream);
         a->stream = NULL;
         atomic_store(&a->have_stream, 0);
         return -1;
     }
+    vt3_startup_mark("audio_open", "AAudio stream started: %u Hz, %d ch, %d frames per burst, "
+                     "buffer %d frames", fmt.sample_rate, fmt.channels,
+                     AAudioStream_getFramesPerBurst(a->stream),
+                     AAudioStream_getBufferSizeInFrames(a->stream));
     /* Started, then silenced if the app was already in the background: the ring is empty at this
      * point, so pausing now plays nothing at all. */
     if (atomic_load(&g_platform_paused)) {

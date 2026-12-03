@@ -18,6 +18,7 @@
 #include "vt3/vt3_log.h"
 #include "vt3/vt3_menu.h"
 #include "vt3/vt3_platform.h"
+#include "vt3/vt3_startup.h"
 #include "vt3/vt3_touch.h"
 
 #include <android/log.h>
@@ -98,6 +99,8 @@ void vt3_platform_android_cmd(struct android_app *app, int32_t cmd)
         if (g_window) {
             int w = ANativeWindow_getWidth(g_window), h = ANativeWindow_getHeight(g_window);
             VT3_CINFO("lifecycle", "window created %dx%d", w, h);
+            vt3_startup_mark("window", "APP_CMD_INIT_WINDOW %dx%d (window %p, format %d)", w, h,
+                             (void *)g_window, ANativeWindow_getFormat(g_window));
             vt3_diag_event("window_create");
             vt3_diag_window_size(w, h);
             /* The renderer rebuilds its swapchain when it sees a new window, and this tells the
@@ -108,6 +111,7 @@ void vt3_platform_android_cmd(struct android_app *app, int32_t cmd)
         break;
     case APP_CMD_TERM_WINDOW:
         VT3_CINFO("lifecycle", "window destroyed");
+        vt3_startup_mark("window", "APP_CMD_TERM_WINDOW (the surface is gone)");
         vt3_diag_event("window_destroy");
         g_window = NULL;
         apply_audio_state();
@@ -235,8 +239,10 @@ int vt3_platform_init(const vt3_config *c)
     }
     /* Pump until the window exists, for a bounded time. A blocking pollOnce(-1) with no deadline
      * is what used to hang here when the surface never came: no window, no error, no exit. */
-    uint64_t deadline = now_ms() + INIT_WINDOW_TIMEOUT_MS;
+    uint64_t started = now_ms();
+    uint64_t deadline = started + INIT_WINDOW_TIMEOUT_MS;
     int announced = 0;
+    vt3_startup_mark("window", "waiting up to %d ms for APP_CMD_INIT_WINDOW", INIT_WINDOW_TIMEOUT_MS);
     while (!g_window && !g_quit) {
         if (!announced) {
             VT3_INFO("android: waiting up to %d ms for the window", INIT_WINDOW_TIMEOUT_MS);
@@ -253,13 +259,18 @@ int vt3_platform_init(const vt3_config *c)
     }
     if (g_quit) {
         VT3_INFO("android: destroyed before a window arrived");
+        vt3_startup_fail("window", -1, "the activity was destroyed before a window arrived");
         return -1;
     }
     if (!g_window) {
         VT3_ERROR("vt3_platform_init: no window after %d ms; there is no surface to draw on",
                   INIT_WINDOW_TIMEOUT_MS);
+        vt3_startup_fail("window", -1, "no window after %d ms: there is no surface to draw on",
+                         INIT_WINDOW_TIMEOUT_MS);
         return -1;
     }
+    vt3_startup_mark("window", "window ready after %llu ms",
+                     (unsigned long long)(now_ms() - started));
     return 0;
 }
 

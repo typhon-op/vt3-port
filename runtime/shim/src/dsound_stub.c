@@ -32,6 +32,7 @@
 #include "vt3/vt3_audio.h"
 #include "vt3/vt3_mix.h"
 #include "vt3/vt3_log.h"
+#include "vt3/vt3_startup.h"
 #include "win32/dsound.h"
 
 #include <errno.h>
@@ -826,16 +827,22 @@ HRESULT WINAPI DirectSoundCreate(LPCGUID device, GPTR out_ds, LPUNKNOWN outer)
     if (!out_ds) return DSERR_INVALIDPARAM;
     put32(out_ds, 0);
     if (outer) return DSERR_NOAGGREGATION;
+    vt3_startup_mark("DirectSoundCreate", "entry");
     ds_device *d = calloc(1, sizeof *d);
-    if (!d) return E_OUTOFMEMORY_D3D9;
+    if (!d) {
+        vt3_startup_fail("DirectSoundCreate", 0, "out of host memory for the device");
+        return E_OUTOFMEMORY_D3D9;
+    }
     GPTR obj = d3d9_obj_new(D3D9_KIND_DSOUND, d, 0);
     if (!obj) {
         free(d);
         VT3_ERROR("DirectSoundCreate: no free object slot or guest heap");
+        vt3_startup_fail("DirectSoundCreate", 0, "no free object slot or guest heap");
         return E_OUTOFMEMORY_D3D9;
     }
     mixer_start_once();
     VT3_INFO("DirectSoundCreate: IDirectSound at 0x%08x", obj);
+    vt3_startup_mark("DirectSoundCreate", "IDirectSound at 0x%08x (SD_OK)", obj);
     put32(out_ds, obj);
     return DS_OK;
 }

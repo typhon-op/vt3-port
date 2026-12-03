@@ -7,6 +7,7 @@
 #include "d3d9_internal.h"
 #include "vt3shim/thunk.h"
 #include "vt3/vt3_log.h"
+#include "vt3/vt3_startup.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -343,9 +344,11 @@ GPTR WINAPI Direct3DCreate9(UINT sdk_version)
     GPTR obj = d3d9_obj_new(D3D9_KIND_D3D9, NULL, 0);
     if (!obj) {
         VT3_ERROR("Direct3DCreate9: no free object slot or guest heap");
+        vt3_startup_fail("Direct3DCreate9", 0, "no free object slot or guest heap");
         return 0;
     }
     VT3_INFO("Direct3DCreate9: IDirect3D9 at 0x%08x", obj);
+    vt3_startup_mark("Direct3DCreate9", "IDirect3D9 at 0x%08x (sdk %u)", obj, (unsigned)sdk_version);
     return obj;
 }
 

@@ -98,6 +98,7 @@ final class Game {
          * status current while the game runs. */
         GraphicsProfile.apply(a, root);
         ThermalWatch.start(a);
+        DiagLog.startup("activity", "main menu: starting the game activity (NativeActivity)");
         a.startActivity(new Intent(a, NativeActivity.class));
         a.finish();
     }

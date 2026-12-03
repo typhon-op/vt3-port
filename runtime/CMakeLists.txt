@@ -50,6 +50,7 @@ endif()
 set(VT3_CORE_COMMON
     src/core/log.c
     src/core/diag.c
+    src/core/startup_trace.c
     src/core/guest.c
     src/render/letterbox.c
     src/render/frame_target.c

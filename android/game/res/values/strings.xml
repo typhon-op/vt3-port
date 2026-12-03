@@ -264,9 +264,15 @@
     <string name="diagnostics_hint">The game and this screen write one log on this device: startup, the game engine, the installer, storage, Vulkan, frame times, audio, input and the Android lifecycle. Nothing is uploaded. A report is a plain .txt file you can read, save or share.</string>
     <string name="diagnostics_detail">Detailed logging (adds debug detail; turn off when done)</string>
     <string name="diagnostics_state">Version %1$s\nLog size %2$s (%3$s entries, %4$s dropped)\nLast report %5$s\nLast error: %6$s</string>
+    <string name="diagnostics_apk">Installed APK: build %1$s\nSHA-256 %2$s</string>
     <string name="diagnostics_never">never</string>
     <string name="diagnostics_no_error">none recorded</string>
     <string name="diagnostics_view">View logs</string>
+    <string name="diagnostics_startup">Startup diagnostics (start-up trace)</string>
+    <string name="diagnostics_startup_state">Start-up trace: %1$s\n%2$s</string>
+    <string name="diagnostics_startup_size">%1$s written; read it here, no PC needed</string>
+    <string name="diagnostics_startup_missing">not written yet - launch the game once, then come back</string>
+    <string name="diagnostics_startup_empty">The trace file is empty.</string>
     <string name="diagnostics_generate">Generate diagnostic report</string>
     <string name="diagnostics_save">Save report as TXT</string>
     <string name="diagnostics_share">Share report</string>

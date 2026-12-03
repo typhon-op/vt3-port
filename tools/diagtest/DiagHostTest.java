@@ -99,6 +99,9 @@ public final class DiagHostTest {
         d.audio.put("Underruns (partial buffer)", "2");
         d.audio.put("Starved buffers (nothing to play)", "5");
         d.audio.put("Stale audio blocks dropped on reopen", "1");
+        d.startupTracePath = "/storage/emulated/0/Android/data/net.vt3port.game/files/VT3_STARTUP_DIAGNOSTICS.txt, 900 bytes; the whole file is below";
+        d.startupTrace = "2026-11-20 23:00:00.000  +12ms  activity  ok: game library loaded\n"
+                + "2026-11-20 23:00:00.410  +370ms  device  FAILED (-9): vkCreateDevice";
         d.lifecycle.add("2026-11-20 23:00:00.000  INFO   lifecycle  window created 2400x1080");
         d.lifecycle.add("2026-11-20 23:00:10.000  INFO   lifecycle  activity paused");
         d.errors.add("2026-11-20 23:00:05.000  WARN   audio  underruns");
@@ -110,11 +113,15 @@ public final class DiagHostTest {
         String report = DiagReport.build(d, second);
         for (String heading : new String[] { "A. Application information", "B. Game installation information",
                 "C. Graphics and performance", "D. Audio diagnostics", "E. Android lifecycle",
-                "F. Error history", "G. Diagnostic summary", "== End of report ==" })
+                "F. Error history", "G. Start-up trace", "H. Diagnostic summary", "== End of report ==" })
             check(report.contains(heading), "report contains " + heading);
         check(report.contains("0.2.0") && report.contains("Mali-G77") && report.contains("48000 Hz"),
                 "report carries the collected values");
         check(report.contains("Warnings recorded: 1; errors recorded: 1"), "errors and warnings are separated");
+        check(report.contains("VT3_STARTUP_DIAGNOSTICS.txt") && report.contains("FAILED (-9): vkCreateDevice"),
+                "the report carries the start-up trace itself");
+        check(DiagReport.suggestName("0.3.2-diag").equals("VT3_Diagnostic_Report_0.3.2-diag.txt"),
+                "a saved report's name carries the version that wrote it");
         check(!report.contains("null"), "no null leaks into the text");
         check(report.length() > 1200, "report is substantive (" + report.length() + " chars)");
 

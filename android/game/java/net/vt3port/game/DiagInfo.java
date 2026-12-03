@@ -51,6 +51,7 @@ final class DiagInfo {
             d.errors.addAll(errs);
         }
         d.lastError = DiagLog.lastError();
+        readStartupTrace(d);
         d.crashLog = DiagLog.readText(new File(DiagLog.diagnosticsDir(), "crash.txt"), 4000);
         d.previousSession = DiagLog.previousSession();
         d.generatedAt = System.currentTimeMillis();
@@ -79,6 +80,11 @@ final class DiagInfo {
         d.app.put("Application version", version);
         d.app.put("Build number", code);
         d.app.put("App last updated", updated);
+        /* The two lines above are whatever package the phone is running, which is also what an old
+         * saved report says. These identify the APK and the report writer itself, so a report can
+         * never be mistaken for one from a build that does not have the start-up trace. */
+        d.app.put("Installed APK", apkIdentity(c));
+        d.app.put("Diagnostics build", REPORT_BUILD);
         d.app.put("Android version", Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")");
         d.app.put("Device model", Build.MANUFACTURER + " " + Build.MODEL);
         d.app.put("CPU architecture", String.join(", ", Build.SUPPORTED_ABIS));
@@ -95,6 +101,69 @@ final class DiagInfo {
         d.app.put("Native metrics snapshot",
                 m.isEmpty() ? "unavailable: the renderer has not written one yet"
                         : new File(DiagLog.root(), "diag_metrics.txt").getAbsolutePath());
+    }
+
+    /**
+     * Identifies the diagnostics code that wrote the report, independent of the app version. Bump it
+     * whenever the report's contents change: a saved report from an older build carries the older
+     * stamp, which is how a stale copy is told apart from a fresh one.
+     */
+    static final String REPORT_BUILD = "startup-trace-2: the report carries the start-up trace and the "
+            + "installed APK's SHA-256";
+
+    private static String apkShaCache;
+
+    /** The APK this process is actually running from: path, size and SHA-256. */
+    private static String apkIdentity(Context c) {
+        String path;
+        try {
+            path = c.getPackageCodePath();
+        } catch (Exception e) {
+            return "unavailable: " + e.getMessage();
+        }
+        File apk = path == null ? null : new File(path);
+        if (apk == null || !apk.isFile()) return "unavailable: " + path;
+        return apk.getAbsolutePath() + ", " + apk.length() + " bytes, SHA-256 " + apkSha256(c);
+    }
+
+    /**
+     * The running APK's SHA-256, for the Diagnostics screen: which install is running, without
+     * generating a report. Cached because the file is large and the screen asks on every resume.
+     */
+    static synchronized String apkSha256(Context c) {
+        if (apkShaCache == null) {
+            String path = null;
+            try {
+                path = c.getPackageCodePath();
+            } catch (Exception ignored) {
+            }
+            apkShaCache = path == null ? "unavailable" : sha256(new File(path));
+        }
+        return apkShaCache;
+    }
+
+    /**
+     * The start-up trace beside the markers, read here so the report contains it rather than only
+     * pointing at it. The file is append-only and rotated at 512 KB, so the tail is what matters.
+     */
+    private static void readStartupTrace(DiagData d) {
+        File f = DiagLog.startupFile();
+        if (f == null) {
+            d.startupTracePath = "unavailable: this process has no app storage directory";
+            return;
+        }
+        if (!f.isFile()) {
+            d.startupTracePath = f.getAbsolutePath()
+                    + " (missing: the game library has not run in this install yet)";
+            return;
+        }
+        long bytes = f.length();
+        String tail = DiagLog.readText(f, 32768).trim();
+        File older = new File(f.getAbsolutePath() + ".1");
+        d.startupTracePath = f.getAbsolutePath() + ", " + bytes + " bytes"
+                + (bytes > 32768 ? "; the last 32 KB are below" : "; the whole file is below")
+                + (older.isFile() ? "; the previous session's trace is " + older.getAbsolutePath() : "");
+        d.startupTrace = tail;
     }
 
     private static String ram(Context c) {

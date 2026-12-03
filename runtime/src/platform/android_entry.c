@@ -5,6 +5,7 @@
  */
 #include "vt3/vt3_diag.h"
 #include "vt3/vt3_guest.h"
+#include "vt3/vt3_startup.h"
 #include "vt3/vt3_log.h"
 #include "vt3/vt3_platform.h"
 #include "vt3rt.h"
@@ -26,6 +27,16 @@ void vt3_platform_request_main_menu(void);
 #include <stdatomic.h>
 
 #define VT3_ANDROID_ROOT "/sdcard/Android/data/net.vt3port.game/files"
+
+/* NativeActivity loads this library, so this runs at the start of the activity, before the glue
+ * calls android_main: the first line of the start-up trace. Doing it here rather than in
+ * android_main is what makes an activity that never reaches the game thread visible. */
+__attribute__((constructor)) static void startup_trace_early(void)
+{
+    vt3_startup_open(VT3_ANDROID_ROOT);
+    vt3_startup_mark("activity", "game library loaded (NativeActivity starting), pid %ld",
+                     (long)getpid());
+}
 
 /* A device has no shell to set the VT3_* environment in, so read them from a small KEY=VALUE file
  * beside the game data (blank lines and # comments ignored). Every debug switch in the port is an
@@ -148,6 +159,34 @@ static void apply_settings(void)
     if (marker_int("keep_objects", 0)) setenv("VT3_KEEP_OBJECTS", "1", 0);
 }
 
+/* The value of a setting variable for the trace, or "-" when it is unset. */
+static const char *env_or_dash(const char *name)
+{
+    const char *v = getenv(name);
+    return v && v[0] ? v : "-";
+}
+
+/* The mute marker and the variable derived from it, written to the start-up trace: a silent output
+ * must not be confused with a mixer nobody unmuted, and this says which it is before any audio
+ * stream exists. */
+static void report_startup_audio_mute(void)
+{
+    char path[256];
+    snprintf(path, sizeof path, "%s/audio_mute", VT3_ANDROID_ROOT);
+    FILE *f = fopen(path, "r");
+    if (!f) {
+        vt3_startup_mark("audio_mute", "marker %s absent", path);
+    } else {
+        char text[64] = "";
+        if (!fgets(text, sizeof text, f)) text[0] = 0;
+        fclose(f);
+        size_t n = strlen(text);
+        while (n && (text[n - 1] == '\n' || text[n - 1] == '\r' || text[n - 1] == ' ')) text[--n] = 0;
+        vt3_startup_mark("audio_mute", "marker %s present, contents \"%s\"", path, text);
+    }
+    vt3_startup_mark("audio_mute", "VT3_AUDIO_MUTE=%s", env_or_dash("VT3_AUDIO_MUTE"));
+}
+
 /* Diagnostics come up before anything else, so a failure in the rest of start-up is recorded. The
  * setup screen writes the diag_detail marker when the player turns detailed logging on; the
  * environment still wins, as with every other switch here. */
@@ -234,6 +273,7 @@ static int release_previous_match(void)
                    "refusing to start a match: the previous match's thread is still running after "
                    "5 s, so the guest arena and recompiler tables were left untouched. Close the "
                    "app (main menu -> Quit) and launch it again.");
+        vt3_startup_fail("android_main", -1, "previous match's thread still running after 5 s; launch refused");
         return -1;
     }
     vt3_runtime_forget();
@@ -265,6 +305,7 @@ void android_main(struct android_app *app)
         return;
     }
 
+    vt3_startup_mark("android_main", "enter (launch %d), thread %p", g_launch, (void *)pthread_self());
     pthread_cleanup_push(guest_thread_done, NULL);
     atomic_store(&g_guest_thread_alive, 1);
 #ifdef VT3_PGO_GEN
@@ -272,9 +313,18 @@ void android_main(struct android_app *app)
     pthread_create(&pgo, NULL, pgo_dump, NULL);
 #endif
     vt3_platform_android_attach(app);
+    vt3_startup_mark("android_main", "glue attached (window %p)", (void *)app->window);
     apply_env_file(VT3_ANDROID_ROOT "/vt3.env");
+    vt3_startup_mark("app", "environment applied (%s/vt3.env)", VT3_ANDROID_ROOT);
     apply_settings();
+    vt3_startup_mark("settings", "fps_cap=%s render_h=%s aniso=%s scale=%s touch=%s volume=%s mute=%s",
+                     env_or_dash("VT3_FPS_CAP"), env_or_dash("VT3_RENDER_HEIGHT"),
+                     env_or_dash("VT3_ANISO"), env_or_dash("VT3_RENDER_SCALE"),
+                     env_or_dash("VT3_TOUCH"), env_or_dash("VT3_AUDIO_VOLUME"),
+                     env_or_dash("VT3_AUDIO_MUTE"));
+    report_startup_audio_mute();
     start_diagnostics();
+    vt3_startup_mark("app", "diagnostics started");
     /* Full screen: the game draws over the whole panel, with no status bar (the activity has no Java). */
     ANativeActivity_setWindowFlags(app->activity, AWINDOW_FLAG_FULLSCREEN, 0);
     /* Game data: <root>/data2 by default (the extracted English archive set), or the folder setup
@@ -282,8 +332,10 @@ void android_main(struct android_app *app)
     apply_game_root();
     setenv("VT3_SHADER_PACK", VT3_ANDROID_ROOT "/shaders.pack", 1);
     VT3_CINFO("app", "running the game from %s", VT3_ANDROID_ROOT);
+    vt3_startup_mark("guest", "calling vt3_run (image %s/image.bin)", VT3_ANDROID_ROOT);
     int rc = vt3_run(&vt3_mod, VT3_ANDROID_ROOT "/image.bin");
     VT3_CINFO("app", "game returned %d", rc);
+    vt3_startup_mark("guest", "vt3_run returned %d", rc);
     vt3_diag_stop();
     /* The system is tearing the activity down (the task was swiped away): let the glue finish and
      * do not start the menu on top of a dying activity. The next launch still runs the release

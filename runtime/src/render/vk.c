@@ -38,6 +38,7 @@
 #include "vt3/vt3_builtin.h"
 #include "vt3/vt3_diag.h"
 #include "vt3/vt3_log.h"
+#include "vt3/vt3_startup.h"
 #include "vt3/vt3_vk_caps.h"
 #include "vt3/vt3_platform.h"
 #include "vt3/vt3_renderer.h"
@@ -80,6 +81,7 @@
             VT3_CERROR("vulkan", (int)r_, "%s failed (%d)", (what), (int)r_); \
             vt3_diag_vulkan_error();                                     \
             vt3_diag_vk_failure((int)r_, (what));                        \
+            vt3_startup_fail("vulkan", (int)r_, "%s (VkResult %d)", (what), (int)r_); \
             return -1;                                                   \
         }                                                                \
     } while (0)
@@ -602,7 +604,10 @@ static int create_swapchain(void)
         VT3_INFO("vulkan: panel rate %d Hz requested (%d)", fps_cap_hz(), (int)rc);
     }
 #endif
-    if (ext.width == 0 || ext.height == 0) return -1;
+    if (ext.width == 0 || ext.height == 0) {
+        vt3_startup_fail("vulkan_swapchain", -1, "the surface reports a 0x0 extent");
+        return -1;
+    }
 
     uint32_t nfmt = 0;
     vkGetPhysicalDeviceSurfaceFormatsKHR(g.phys, g.surf, &nfmt, NULL);
@@ -666,6 +671,9 @@ static int create_swapchain(void)
     }
     VT3_CINFO("vulkan", "swapchain %ux%u, format %d, %u images, present mode %d", ext.width, ext.height,
               (int)pick.format, (unsigned)g.nsc, (int)g.present_mode);
+    vt3_startup_mark("vulkan_swapchain", "vkCreateSwapchainKHR ok (VkResult 0): %ux%u, format %d, "
+                     "%u images, present mode %d", ext.width, ext.height, (int)pick.format,
+                     (unsigned)g.nsc, (int)g.present_mode);
     vt3_diag_render_size(g.logical_w, g.logical_h);
     vt3_diag_window_size((int)ext.width, (int)ext.height);
     return 0;
@@ -2144,10 +2152,14 @@ static int replace_android_surface(ANativeWindow *win)
 
     VkAndroidSurfaceCreateInfoKHR asci = { VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR };
     asci.window = win;
-    if (vkCreateAndroidSurfaceKHR(g.inst, &asci, NULL, &g.surf) != VK_SUCCESS) {
+    VkResult rs = vkCreateAndroidSurfaceKHR(g.inst, &asci, NULL, &g.surf);
+    if (rs != VK_SUCCESS) {
         VT3_ERROR("vulkan: could not recreate the Android surface");
+        vt3_startup_fail("vulkan_surface", (int)rs, "could not recreate the Android surface for %p",
+                         (void *)win);
         return -1;
     }
+    vt3_startup_mark("vulkan_surface", "Android surface recreated for the new window %p", (void *)win);
     g.window = win;
     if (create_swapchain() != 0) {
         g.window = NULL; /* leave recovery eligible for the next frame */
@@ -2203,6 +2215,7 @@ static void vk_present(const vt3_rect *dst, int nearest, int drawable_w, int dra
     }
     if (ar != VK_SUCCESS && ar != VK_SUBOPTIMAL_KHR) {
         VT3_ERROR("vulkan: acquire failed (%d)", (int)ar);
+        vt3_startup_fail("vulkan_acquire", (int)ar, "vkAcquireNextImageKHR failed");
 #ifdef __ANDROID__
         if (ar == VK_ERROR_SURFACE_LOST_KHR) g.window = NULL; /* the next frame rebuilds the surface */
 #endif
@@ -2259,6 +2272,11 @@ static void vk_present(const vt3_rect *dst, int nearest, int drawable_w, int dra
     pi.pSwapchains = &g.sc;
     pi.pImageIndices = &idx;
     VkResult pr = vkQueuePresentKHR(g.queue, &pi);
+    if (pr == VK_SUCCESS || pr == VK_SUBOPTIMAL_KHR)
+        vt3_startup_once("first_frame", "presented image %u (VkResult %d, swapchain %ux%u)", idx,
+                         (int)pr, g.sc_extent.width, g.sc_extent.height);
+    else
+        vt3_startup_fail("vulkan_present", (int)pr, "vkQueuePresentKHR failed");
     if (pr == VK_ERROR_OUT_OF_DATE_KHR) {
         recreate_swapchain();
     } else if (pr == VK_SUBOPTIMAL_KHR) {
@@ -2413,9 +2431,11 @@ static int vk_init(int logical_w, int logical_h)
     g.window = vt3_platform_native_window();
     if (!g.window) {
         VT3_ERROR("vulkan: no window yet");
+        vt3_startup_fail("vulkan_init", -1, "no ANativeWindow when the renderer started");
         return -1;
     }
 #endif
+    vt3_startup_mark("vulkan_init", "logical %dx%d", logical_w, logical_h);
 
 
     VkApplicationInfo app = { VK_STRUCTURE_TYPE_APPLICATION_INFO };
@@ -2426,6 +2446,8 @@ static int vk_init(int logical_w, int logical_h)
     app.apiVersion = VK_API_VERSION_1_0;
     VT3_CINFO("vulkan", "loader API %u.%u.%u; requesting Vulkan 1.0", (loader_api >> 22) & 0x7f,
               (loader_api >> 12) & 0x3ff, loader_api & 0xfff);
+    vt3_startup_mark("vulkan_instance", "loader API %u.%u.%u; requesting Vulkan 1.0",
+                     (loader_api >> 22) & 0x7f, (loader_api >> 12) & 0x3ff, loader_api & 0xfff);
 #ifdef __ANDROID__
     const char *iext[] = { VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_ANDROID_SURFACE_EXTENSION_NAME };
     uint32_t n_ext = 2;
@@ -2464,12 +2486,17 @@ static int vk_init(int logical_w, int logical_h)
                    loader_api & 0xfff);
         vt3_diag_vulkan_error();
         vt3_diag_vk_failure((int)inst_r, "vkCreateInstance (Vulkan 1.0)");
+        vt3_startup_fail("vulkan_instance", (int)inst_r, "vkCreateInstance for Vulkan 1.0 refused "
+                         "(loader API %u.%u.%u)", (loader_api >> 22) & 0x7f, (loader_api >> 12) & 0x3ff,
+                         loader_api & 0xfff);
         return -1;
     }
+    vt3_startup_mark("vulkan_instance", "vkCreateInstance ok (VkResult 0)");
 #ifdef __ANDROID__
     VkAndroidSurfaceCreateInfoKHR asci = { VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR };
     asci.window = g.window;
     VKT(vkCreateAndroidSurfaceKHR(g.inst, &asci, NULL, &g.surf), "vkCreateAndroidSurfaceKHR");
+    vt3_startup_mark("vulkan_surface", "VK_KHR_android_surface created for window %p", (void *)g.window);
 #else
     if (vt3_platform_vk_create_surface(g.inst, &g.surf) != 0) {
         VT3_ERROR("vulkan: SDL_Vulkan_CreateSurface failed (see the platform layer's log)");
@@ -2489,15 +2516,18 @@ static int vk_init(int logical_w, int logical_h)
 #endif
 
     uint32_t ndev = 0;
-    vkEnumeratePhysicalDevices(g.inst, &ndev, NULL);
+    VkResult nd_r = vkEnumeratePhysicalDevices(g.inst, &ndev, NULL);
     if (!ndev) {
         VT3_ERROR("vulkan: no device");
+        vt3_startup_fail("vulkan_physical_device", (int)nd_r, "vkEnumeratePhysicalDevices found no device");
         return -1;
     }
     VkPhysicalDevice devs[4];
     if (ndev > 4) ndev = 4;
     vkEnumeratePhysicalDevices(g.inst, &ndev, devs);
     g.phys = devs[0];
+    vt3_startup_mark("vulkan_physical_device", "%u device(s) found, using the first (%p)",
+                     (unsigned)ndev, (void *)g.phys);
     vkGetPhysicalDeviceMemoryProperties(g.phys, &g.mem_props);
     for (uint32_t i = 0; i < g.mem_props.memoryTypeCount; i++)
         VT3_INFO("vulkan: memory type %u: flags 0x%x heap %u", i, (unsigned)g.mem_props.memoryTypes[i].propertyFlags,
@@ -2515,9 +2545,11 @@ static int vk_init(int logical_w, int logical_h)
     }
     if (found < 0) {
         VT3_ERROR("vulkan: no queue that draws and presents");
+        vt3_startup_fail("vulkan_queue", -1, "no queue family both draws and presents to the surface");
         return -1;
     }
     g.qfam = (uint32_t)found;
+    vt3_startup_mark("vulkan_queue", "queue family %d draws and presents (%u families)", found, (unsigned)nq);
     float prio = 1.0f;
     VkDeviceQueueCreateInfo qci = { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO };
     qci.queueFamilyIndex = g.qfam;
@@ -2567,10 +2599,16 @@ static int vk_init(int logical_w, int logical_h)
     dci.pEnabledFeatures = &enabled_features;
     VKT(vkCreateDevice(g.phys, &dci, NULL, &g.dev), "vkCreateDevice");
     vkGetDeviceQueue(g.dev, g.qfam, 0, &g.queue);
+    vt3_startup_mark("vulkan_logical_device", "vkCreateDevice ok (VkResult 0), queue family %u, "
+                     "%u device extension(s)", g.qfam, ndext);
 
     VkPhysicalDeviceProperties props;
     vkGetPhysicalDeviceProperties(g.phys, &props);
     VkPhysicalDeviceLimits lim = props.limits;
+    vt3_startup_mark("vulkan_driver", "%s, vendor 0x%04x, device 0x%04x, driver API %u.%u.%u",
+                     props.deviceName, (unsigned)props.vendorID, (unsigned)props.deviceID,
+                     (props.apiVersion >> 22) & 0x7f, (props.apiVersion >> 12) & 0x3ff,
+                     props.apiVersion & 0xfff);
     g.max_aniso = g.aniso_enabled && lim.maxSamplerAnisotropy > 0.0f ? lim.maxSamplerAnisotropy : 1.0f;
     g.aniso_hw = g.max_aniso;
     const char *an = getenv("VT3_ANISO");   /* cap the anisotropy of the game's anisotropic samplers */
@@ -2595,6 +2633,8 @@ static int vk_init(int logical_w, int logical_h)
     if (lim.minUniformBufferOffsetAlignment > 256) {
         VT3_ERROR("vulkan: uniform buffer alignment %llu is larger than the 256 bytes assumed",
                   (unsigned long long)lim.minUniformBufferOffsetAlignment);
+        vt3_startup_fail("vulkan_limits", -1, "minUniformBufferOffsetAlignment is %llu, more than 256",
+                         (unsigned long long)lim.minUniformBufferOffsetAlignment);
         return -1;
     }
     VT3_CINFO("vulkan", "%s, API %u.%u.%u", props.deviceName, VK_VERSION_MAJOR(props.apiVersion),
@@ -2724,25 +2764,34 @@ static int vk_init(int logical_w, int logical_h)
         tex_build(&g.tex[TEX_ZERO], 1, 1, 0, VT3_TEXFMT_A8R8G8B8) != 0 ||
         tex_build(&g.tex[TEX_ZERO_CUBE], 1, 1, 1, VT3_TEXFMT_A8R8G8B8) != 0) {
         VT3_ERROR("vulkan: dummy textures failed");
+        vt3_startup_fail("vulkan_textures", -1, "the 1x1 fallback textures could not be created");
         return -1;
     }
     if (upload_dummy(&g.tex[TEX_WHITE], 0xFFFFFFFFu, 1) != 0 || upload_dummy(&g.tex[TEX_ZERO], 0u, 1) != 0 ||
         upload_dummy(&g.tex[TEX_ZERO_CUBE], 0u, 6) != 0) {
         VT3_ERROR("vulkan: dummy texture upload failed");
+        vt3_startup_fail("vulkan_textures", -1, "the 1x1 fallback textures could not be uploaded");
         return -1;
     }
 
     const char *pack = getenv("VT3_SHADER_PACK");
-    if (pack_load(pack ? pack : "/sdcard/vt3/shaders.pack") != 0) return -1;
+    const char *pack_path = pack ? pack : "/sdcard/vt3/shaders.pack";
+    vt3_startup_mark("shader_pack", "loading %s", pack_path);
+    if (pack_load(pack_path) != 0) {
+        vt3_startup_fail("shader_pack", -1, "cannot load %s", pack_path);
+        return -1;
+    }
     char err[256] = "";
     g.tl_vs = module_for_text(vt3_builtin_tl_vs_vk, 0, err, sizeof err);
     if (g.tl_vs == VK_NULL_HANDLE) {
         VT3_ERROR("vulkan: %s", err);
+        vt3_startup_fail("vulkan_shaders", -1, "%s", err);
         return -1;
     }
     g.tl_fs = module_for_text(vt3_builtin_tl_fs_vk, 1, err, sizeof err);
     if (g.tl_fs == VK_NULL_HANDLE) {
         VT3_ERROR("vulkan: %s", err);
+        vt3_startup_fail("vulkan_shaders", -1, "%s", err);
         return -1;
     }
     /* Only now, with every device object created, is the GPU published to diagnostics. A failure
@@ -2768,6 +2817,7 @@ static int vk_init(int logical_w, int logical_h)
                     caps_report.formats, caps_report.path, caps_report.detail);
     }
     VT3_INFO("vulkan: renderer ready, logical %dx%d", logical_w, logical_h);
+    vt3_startup_mark("vulkan_ready", "renderer ready, logical %dx%d", logical_w, logical_h);
     return 0;
 }
 

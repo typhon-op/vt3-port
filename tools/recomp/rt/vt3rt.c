@@ -2,6 +2,7 @@
 #include "vt3rt.h"
 
 #include "vt3/vt3_guest.h"
+#include "vt3/vt3_startup.h"
 #include "vt3shim/shim.h"
 #include "vt3shim/thunk.h"
 
@@ -360,7 +361,10 @@ int vt3_run(const vt3_module *m, const char *image_path)
     /* One guest arena from the native runtime. Guest address A is vt_mem + A,
      * so vt_mem is the host address of guest 0. vt3_g2h(0) is NULL by design,
      * so the base comes from the image address and is subtracted back out. */
-    if (vt3_guest_init(VT3_GUEST_DEFAULT_BYTES) != 0) return 1;
+    if (vt3_guest_init(VT3_GUEST_DEFAULT_BYTES) != 0) {
+        vt3_startup_fail("guest", -1, "the guest arena could not be reserved");
+        return 1;
+    }
     uint8_t *img_host = vt3_g2h(VT3_GUEST_IMAGE_BASE);
     if (!img_host) {
         fprintf(stderr, "vt3: guest arena too small for the image\n");
@@ -371,14 +375,18 @@ int vt3_run(const vt3_module *m, const char *image_path)
     FILE *f = fopen(image_path, "rb");
     if (!f) {
         fprintf(stderr, "vt3: cannot open %s\n", image_path);
+        vt3_startup_fail("guest", -1, "cannot open the guest image %s", image_path);
         return 1;
     }
     size_t got = fread(vt_mem + m->image_base, 1, m->image_size, f);
     fclose(f);
     if (got != m->image_size) {
         fprintf(stderr, "vt3: %s is %zu bytes, expected %u\n", image_path, got, m->image_size);
+        vt3_startup_fail("guest", -1, "%s is %zu bytes, expected %u", image_path, got, m->image_size);
         return 1;
     }
+    vt3_startup_mark("guest", "image loaded: %s, %u bytes at guest 0x%08x", image_path,
+                     m->image_size, m->image_base);
 
     {
         const char *sk = getenv("VT3_SKIP_INTRO");
@@ -405,7 +413,10 @@ int vt3_run(const vt3_module *m, const char *image_path)
     put32(VT_TEB + 0x30, VT_TEB + 0x1000);      /* PEB */
 
     vt3shim_set_game_root(getenv("VT3_GAME_ROOT") ? getenv("VT3_GAME_ROOT") : ".");
-    if (vt3shim_init() != 0) return 1;
+    if (vt3shim_init() != 0) {
+        vt3_startup_fail("guest", -1, "the shim could not initialise");
+        return 1;
+    }
     vt3shim_set_guest_call(guest_call_hook);
     vt3shim_thread_begin_main();
     vt3shim_set_main_teb(VT_STACK_TOP, VT_TEB);
@@ -449,8 +460,11 @@ int vt3_run(const vt3_module *m, const char *image_path)
     c.fcw = 0x37Fu;
     c.mxcsr = 0x1F80u;
 
+    vt3_startup_mark("guest_entry", "calling the translated entry 0x%08x (esp 0x%08x)",
+                     (unsigned)m->entry, c.esp);
     vt_icall(&c, m->entry);
     /* The entry is expected to call ExitProcess. Returning means it did not. */
+    vt3_startup_mark("guest_entry", "the entry returned instead of calling ExitProcess");
     fflush(stdout);
     vt3shim_shutdown();
     vt3_guest_shutdown();

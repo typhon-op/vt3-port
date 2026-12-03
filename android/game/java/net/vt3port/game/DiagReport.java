@@ -27,6 +27,15 @@ public final class DiagReport {
         return FILE_NAME;
     }
 
+    /**
+     * The name to save as, carrying the app version. A report saved by an older build is otherwise
+     * indistinguishable by name, and the app's "Open last report" would show that older text.
+     */
+    public static String suggestName(String version) {
+        String tag = version == null ? "" : version.replaceAll("[^A-Za-z0-9._-]", "_");
+        return tag.isEmpty() ? FILE_NAME : "VT3_Diagnostic_Report_" + tag + ".txt";
+    }
+
     public static String build(DiagData d, DiagCore core) {
         StringBuilder sb = new StringBuilder(16 * 1024);
         SimpleDateFormat full = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US);
@@ -79,7 +88,18 @@ public final class DiagReport {
             sb.append("   Previous session: ").append(d.previousSession).append('\n');
         }
 
-        sb.append("G. Diagnostic summary\n");
+        sb.append("G. Start-up trace\n");
+        sb.append("   File: ").append(value(d.startupTracePath, "unavailable")).append('\n');
+        sb.append("   Written by this build as each start-up milestone is reached, so a launch that\n");
+        sb.append("   hangs or is killed still leaves the milestones it reached behind.\n");
+        if (d.startupTrace == null || d.startupTrace.trim().isEmpty()) {
+            sb.append("   No trace lines were recorded (the file is missing or empty).\n");
+        } else {
+            for (String line : d.startupTrace.split("\n")) sb.append("   ").append(line).append('\n');
+        }
+        sb.append('\n');
+
+        sb.append("H. Diagnostic summary\n");
         if (d.problems.isEmpty()) {
             sb.append("   No problems were detected from the available data.\n");
         } else {
